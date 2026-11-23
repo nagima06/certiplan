@@ -4,6 +4,9 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { Logo, LogoMark } from '../components/Logo'
 import { Alert, Button } from '../components/ui'
 import { isSupabaseConfigured } from '../lib/env'
+
+// 미리보기(Artifact) 빌드: 외부 서버 연결과 로그인 리디렉션이 막힌 iframe 이라 Google 로그인을 쓸 수 없다
+const IS_PREVIEW = import.meta.env.VITE_PREVIEW === '1'
 import { useApp } from '../store/AppStore'
 
 const FEATURES = [
@@ -64,7 +67,9 @@ export default function Landing() {
             >
               데모 체험하기 <ArrowRight className="size-4" />
             </Button>
-            {!isSupabaseConfigured && (
+            {IS_PREVIEW ? (
+              <Alert tone="brand">이 화면은 <b>미리보기</b>라서 Google 로그인을 쓸 수 없어요 (외부 서버 연결·로그인 이동이 차단된 환경). <b>데모 체험</b>으로 모든 핵심 기능을 확인할 수 있고, Google 로그인은 배포된 주소나 내 PC에서 실행할 때 동작합니다.</Alert>
+            ) : !isSupabaseConfigured && (
               <Alert tone="brand">Google 로그인은 서버 설정(Supabase) 후 사용할 수 있어요. 지금은 로그인 없이 <b>데모 체험</b>으로 모든 핵심 기능을 사용할 수 있습니다.</Alert>
             )}
           </div>
