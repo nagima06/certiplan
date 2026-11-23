@@ -1,0 +1,28 @@
+node_modules
+dist
+*.local
+.env
+.env.*
+!.env.example
+!.env.artifact
+dist-artifact
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+test-results
+playwright-report
+
+# 로그·커버리지
+*.log
+npm-debug.log*
+coverage
+
+# Vercel / Supabase CLI 로컬 상태 (프로젝트 연결 정보·토큰 포함 가능)
+.vercel
+supabase/.temp
+supabase/.branches
+
+# 비밀 키 파일 (실수 방지)
+*.pem
+*.key
+service-account*.json

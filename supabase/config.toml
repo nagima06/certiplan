@@ -1,0 +1,6 @@
+# Supabase CLI 설정 (supabase link 후 사용). 함수별 JWT 검증 설정
+[functions.send-push]
+verify_jwt = false   # CRON_SECRET 으로 자체 인증
+
+[functions.sync-external-data]
+verify_jwt = false   # 함수 내부에서 관리자 JWT 또는 CRON_SECRET 을 직접 검증
