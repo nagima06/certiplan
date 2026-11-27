@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, CheckCheck, Info, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
+import { Bell, CalendarClock, CheckCheck, ClipboardList, Info, MessageSquare, PartyPopper, Trash2, TriangleAlert, Wand2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, ButtonLink, EmptyState, PageHeader } from '../components/ui'
 import type { NotificationType } from '../domain/types'
@@ -6,7 +6,7 @@ import { formatShortDate, toKstDate } from '../lib/date'
 import { cn } from '../lib/cn'
 import { useApp } from '../store/AppStore'
 
-const ICON: Record<NotificationType, typeof Bell> = { study_start: Bell, overdue: TriangleAlert, exam_d7: CalendarClock, exam_d1: CalendarClock, schedule_change: Wand2, system: Info }
+const ICON: Record<NotificationType, typeof Bell> = { study_start: Bell, overdue: TriangleAlert, exam_d7: CalendarClock, exam_d3: CalendarClock, exam_d1: CalendarClock, schedule_change: Wand2, system: Info, registration: ClipboardList, goal_complete: PartyPopper, inquiry: MessageSquare }
 
 export default function Notifications() {
   const { data, markRead, deleteNotifications } = useApp()
@@ -33,7 +33,7 @@ export default function Notifications() {
             return (
               <li key={n.id} className={cn('flex items-start gap-3 rounded-xl p-3.5 ring-1', n.is_read ? 'bg-white ring-slate-200' : 'bg-brand-50/60 ring-brand-200')}>
                 <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', n.type === 'overdue' ? 'bg-rose-100 text-rose-600' : n.type.startsWith('exam') ? 'bg-amber-100 text-amber-700' : 'bg-brand-100 text-brand-600')}><Icon className="size-4" /></span>
-                <button className="min-w-0 flex-1 text-left" onClick={() => { if (!n.is_read) void markRead([n.id]); if (n.link) navigate(n.link) }}>
+                <button className="min-w-0 flex-1 text-left" onClick={() => { if (!n.is_read) void markRead([n.id]); if (n.link) { if (/^https?:\/\//.test(n.link)) window.open(n.link, '_blank', 'noopener'); else navigate(n.link) } }}>
                   <p className="text-sm font-semibold text-slate-800">{n.title}</p>
                   <p className="mt-0.5 text-sm text-slate-600">{n.message}</p>
                   <p className="mt-1 text-xs text-slate-400">{formatShortDate(toKstDate(n.created_at))}</p>

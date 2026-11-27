@@ -4,6 +4,8 @@
 // 필요 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET
 // (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 는 런타임에 자동 주입 — 브라우저에 절대 노출하지 않음)
 // ⚠ 이 함수는 저장소 개발 환경에서 실제 발송까지 검증하지 못했습니다. 배포 후 README 의 절차로 테스트하세요.
+// 일시 중지·완료·보관된 계획의 작업은 study_plans.status = 'active' 필터로 제외된다 (REQ-PLN-010, REQ-PRG-004).
+// 발송 결과는 push_delivery_log 에 sent / failed / expired 로 기록된다 (REQ-QLT-007, 마이그레이션 20261127000000 필요).
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -27,6 +29,7 @@ Deno.serve(async (req) => {
 
   let sent = 0
   let removed = 0
+  let failed = 0
   const byUser = new Map<string, typeof subs>()
   for (const s of subs ?? []) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s])
 
@@ -45,18 +48,25 @@ Deno.serve(async (req) => {
       const { data: inserted } = await sb.from('notifications').upsert({ user_id: userId, title: msg.title, message: msg.body, type: msg.key.includes('overdue') ? 'overdue' : 'study_start', dedupe_key: msg.key, link: msg.link }, { onConflict: 'user_id,dedupe_key', ignoreDuplicates: true }).select('id')
       if (!inserted?.length) continue
       for (const s of list) {
+        // REQ-QLT-007: 같은 구독에 같은 알림이 이미 '발송 성공'이면 다시 보내지 않음 (재시도·중복 실행 대비)
+        const { data: already } = await sb.from('push_delivery_log').select('id').eq('subscription_id', s.id).eq('dedupe_key', msg.key).eq('status', 'sent').limit(1)
+        if (already?.length) continue
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: msg.title, body: msg.body, link: msg.link }))
+          await sb.from('push_delivery_log').insert({ user_id: userId, subscription_id: s.id, dedupe_key: msg.key, status: 'sent' })
           sent++
         } catch (e) {
           const code = (e as { statusCode?: number }).statusCode
-          if (code === 404 || code === 410) {
+          const expired = code === 404 || code === 410
+          // 실패도 기록해 관리·재시도 판단에 사용
+          await sb.from('push_delivery_log').insert({ user_id: userId, subscription_id: s.id, dedupe_key: msg.key, status: expired ? 'expired' : 'failed', error: `${code ?? ''} ${e instanceof Error ? e.message : String(e)}`.slice(0, 500) })
+          if (expired) {
             await sb.from('push_subscriptions').delete().eq('id', s.id) // 만료된 구독 정리
             removed++
-          }
+          } else failed++
         }
       }
     }
   }
-  return json({ sent, removed, users: byUser.size, date: today })
+  return json({ sent, failed, removed, users: byUser.size, date: today })
 })

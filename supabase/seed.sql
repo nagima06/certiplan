@@ -1,5 +1,6 @@
 -- 자동 생성 파일: scripts/generate-seed.ts (원본 src/data/catalog.ts). 직접 수정하지 마세요.
 -- 학습 시간·단원은 서비스 추정치이며, 시험 일정·응시료 등 확인되지 않은 항목은 null(확인 필요)로 둡니다.
+-- 실행 순서: migrations/20261123000000_init.sql → migrations/20261127000000_requirements_v2.sql → 이 파일. 여러 번 실행해도 안전합니다.
 begin;
 
 insert into public.job_roles (id, name, description, required_skills, sort_order) values
@@ -15,20 +16,21 @@ insert into public.job_roles (id, name, description, required_skills, sort_order
   ('public_it', 'IT 분야 공기업 취업 준비', '공기업·공공기관 전산직 채용을 준비합니다.', array['전공 지식(전산)', '국가기술자격', 'NCS 직업기초능력', '사무 자동화', '데이터베이스'], 10)
 on conflict (id) do update set name = excluded.name, description = excluded.description, required_skills = excluded.required_skills, sort_order = excluded.sort_order;
 
-insert into public.certifications (id, name, short_name, provider, category, description, difficulty, estimated_study_hours, hours_is_estimate, eligibility, exam_subjects, exam_schedule_note, exam_fee_note, official_url, verified_at, major_keywords, recommend_reason, is_active) values
-  ('info_engineer', '정보처리기사', '정처기', '한국산업인력공단 (Q-Net)', 'national', '소프트웨어 설계·개발, 데이터베이스, 정보시스템 구축 관리 전반을 평가하는 대표적인 IT 국가기술자격입니다.', 4, 160, true, null, array['소프트웨어 설계', '소프트웨어 개발', '데이터베이스 구축', '프로그래밍 언어 활용', '정보시스템 구축 관리'], null, null, 'https://www.q-net.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '전산', 'IT', '전자', '인공지능'], 'IT 직군 전반에서 기본 역량을 증명하는 대표 국가기술자격으로, 공기업 전산직 가산점 대상으로 자주 활용됩니다.', true),
-  ('info_industrial', '정보처리산업기사', '정처산기', '한국산업인력공단 (Q-Net)', 'national', '정보시스템 기반 기술, 프로그래밍, 데이터베이스 활용 능력을 평가하는 국가기술자격입니다.', 3, 110, true, null, '{}', null, null, 'https://www.q-net.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '전산', 'IT', '전자'], '정보처리기사보다 범위가 좁아 IT 기초 역량을 먼저 정리하고 싶은 경우에 적합합니다.', true),
-  ('sqld', 'SQL 개발자 (SQLD)', 'SQLD', '한국데이터산업진흥원', 'national_private', '데이터 모델링의 기본 지식과 SQL 작성 능력을 평가하는 국가공인 자격입니다.', 2, 50, true, '제한 없음', array['데이터 모델링의 이해', 'SQL 기본 및 활용'], null, null, 'https://www.dataq.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '통계', '데이터', '산업공학', '경영정보'], '데이터를 다루는 거의 모든 직무에서 요구하는 SQL 역량을 짧은 기간에 증명할 수 있습니다.', true),
-  ('sqlp', 'SQL 전문가 (SQLP)', 'SQLP', '한국데이터산업진흥원', 'national_private', '데이터 모델링, SQL 고급 활용 및 튜닝 능력을 평가하는 국가공인 자격입니다.', 4, 120, true, null, array['데이터 모델링의 이해', 'SQL 기본 및 활용', 'SQL 고급 활용 및 튜닝'], null, null, 'https://www.dataq.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '데이터'], 'SQLD 이후 단계로, 대용량 데이터 처리와 쿼리 튜닝 역량을 증명할 수 있습니다.', true),
-  ('adsp', '데이터분석 준전문가 (ADsP)', 'ADsP', '한국데이터산업진흥원', 'national_private', '데이터 이해, 분석 기획, 통계·데이터 마이닝 기초를 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['데이터 이해', '데이터 분석 기획', '데이터 분석'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '경영', '경제', '산업공학', '수학', '정보'], '데이터 분석 직무 입문용 자격으로, 분석 기획과 통계 기초를 체계적으로 정리할 수 있습니다.', true),
-  ('adp', '데이터분석 전문가 (ADP)', 'ADP', '한국데이터산업진흥원', 'national_private', '데이터 처리, 분석 기획, 고급 분석과 시각화 역량을 평가하는 국가공인 자격입니다.', 5, 250, true, null, array['데이터 이해', '데이터 처리 기술 이해', '데이터 분석 기획', '데이터 분석', '데이터 시각화'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '수학', '산업공학', '컴퓨터'], '데이터 분석 분야 최상위 자격으로, 실무형 분석 프로젝트 수행 능력을 증명할 수 있습니다.', true),
-  ('computer1', '컴퓨터활용능력 1급', '컴활 1급', '대한상공회의소', 'national', '스프레드시트와 데이터베이스(사무 자동화) 활용 능력을 평가하는 국가기술자격입니다.', 3, 80, true, '제한 없음', array['컴퓨터 일반', '스프레드시트 일반', '데이터베이스 일반'], null, null, 'https://license.korcham.net', null, array['경영', '행정', '회계', '정보', '산업공학'], '공공기관·기업 사무 직무에서 폭넓게 인정되며, 엑셀·액세스 실무 능력을 증명합니다.', true),
-  ('computer2', '컴퓨터활용능력 2급', '컴활 2급', '대한상공회의소', 'national', '스프레드시트 활용 능력을 평가하는 국가기술자격입니다.', 2, 40, true, '제한 없음', array['컴퓨터 일반', '스프레드시트 일반'], null, null, 'https://license.korcham.net', null, array['경영', '행정', '회계', '정보'], '엑셀 활용 능력을 빠르게 증명할 수 있는 입문용 자격입니다.', true),
-  ('info_security', '정보보안기사', '정보보안기사', '한국방송통신전파진흥원 (KCA)', 'national', '시스템·네트워크·애플리케이션 보안과 정보보안 관리·법규를 평가하는 국가기술자격입니다.', 5, 200, true, null, array['시스템 보안', '네트워크 보안', '애플리케이션 보안', '정보보안 일반', '정보보안 관리 및 법규'], null, null, null, null, array['보안', '컴퓨터', '정보', '네트워크', '소프트웨어'], '정보보안 직무의 핵심 자격으로, 보안 전반에 대한 이론과 실무 지식을 증명합니다.', true),
-  ('linux2', '리눅스마스터 2급', '리눅스마스터', '한국정보통신진흥협회 (KAIT)', 'national_private', '리눅스 시스템 운영과 관리 능력을 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['리눅스 일반', '리눅스 운영 및 관리', '리눅스 활용'], null, null, 'https://www.ihd.or.kr', null, array['컴퓨터', '정보', '소프트웨어', '전자', '네트워크'], '서버·클라우드 직무의 기본인 리눅스 운영 역량을 증명할 수 있습니다.', true),
-  ('network2', '네트워크관리사 2급', '네트워크관리사', '한국정보통신자격협회 (ICQA)', 'national_private', '네트워크 이론과 장비 운용, 서버 운영체제 활용 능력을 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['TCP/IP', '네트워크 일반', 'NOS', '네트워크 운용기기'], null, null, 'https://www.icqa.or.kr', null, array['정보통신', '네트워크', '전자', '컴퓨터', '정보'], '네트워크 직무 입문 자격으로 TCP/IP와 장비 운용의 기초를 다질 수 있습니다.', true),
-  ('bigdata', '빅데이터분석기사', '빅분기', '한국데이터산업진흥원', 'national', '빅데이터 분석 기획, 탐색, 모델링, 결과 해석 역량을 평가하는 국가기술자격입니다.', 4, 150, true, null, array['빅데이터 분석 기획', '빅데이터 탐색', '빅데이터 모델링', '빅데이터 결과 해석'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '컴퓨터', '수학', '산업공학'], '데이터 분야 국가기술자격으로, 분석 기획부터 모델링·해석까지 전 과정을 다룹니다.', true)
-on conflict (id) do nothing;
+insert into public.certifications (id, name, short_name, provider, category, description, difficulty, estimated_study_hours, hours_is_estimate, eligibility, exam_subjects, exam_schedule_note, exam_fee_note, official_url, verified_at, major_keywords, recommend_reason, is_active, source_name, collection_method, verification_status) values
+  ('info_engineer', '정보처리기사', '정처기', '한국산업인력공단 (Q-Net)', 'national', '소프트웨어 설계·개발, 데이터베이스, 정보시스템 구축 관리 전반을 평가하는 대표적인 IT 국가기술자격입니다.', 4, 160, true, null, array['소프트웨어 설계', '소프트웨어 개발', '데이터베이스 구축', '프로그래밍 언어 활용', '정보시스템 구축 관리'], null, null, 'https://www.q-net.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '전산', 'IT', '전자', '인공지능'], 'IT 직군 전반에서 기본 역량을 증명하는 대표 국가기술자격으로, 공기업 전산직 가산점 대상으로 자주 활용됩니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('info_industrial', '정보처리산업기사', '정처산기', '한국산업인력공단 (Q-Net)', 'national', '정보시스템 기반 기술, 프로그래밍, 데이터베이스 활용 능력을 평가하는 국가기술자격입니다.', 3, 110, true, null, '{}', null, null, 'https://www.q-net.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '전산', 'IT', '전자'], '정보처리기사보다 범위가 좁아 IT 기초 역량을 먼저 정리하고 싶은 경우에 적합합니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('sqld', 'SQL 개발자 (SQLD)', 'SQLD', '한국데이터산업진흥원', 'national_private', '데이터 모델링의 기본 지식과 SQL 작성 능력을 평가하는 국가공인 자격입니다.', 2, 50, true, '제한 없음', array['데이터 모델링의 이해', 'SQL 기본 및 활용'], null, null, 'https://www.dataq.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '통계', '데이터', '산업공학', '경영정보'], '데이터를 다루는 거의 모든 직무에서 요구하는 SQL 역량을 짧은 기간에 증명할 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('sqlp', 'SQL 전문가 (SQLP)', 'SQLP', '한국데이터산업진흥원', 'national_private', '데이터 모델링, SQL 고급 활용 및 튜닝 능력을 평가하는 국가공인 자격입니다.', 4, 120, true, null, array['데이터 모델링의 이해', 'SQL 기본 및 활용', 'SQL 고급 활용 및 튜닝'], null, null, 'https://www.dataq.or.kr', null, array['컴퓨터', '소프트웨어', '정보', '데이터'], 'SQLD 이후 단계로, 대용량 데이터 처리와 쿼리 튜닝 역량을 증명할 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('adsp', '데이터분석 준전문가 (ADsP)', 'ADsP', '한국데이터산업진흥원', 'national_private', '데이터 이해, 분석 기획, 통계·데이터 마이닝 기초를 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['데이터 이해', '데이터 분석 기획', '데이터 분석'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '경영', '경제', '산업공학', '수학', '정보'], '데이터 분석 직무 입문용 자격으로, 분석 기획과 통계 기초를 체계적으로 정리할 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('adp', '데이터분석 전문가 (ADP)', 'ADP', '한국데이터산업진흥원', 'national_private', '데이터 처리, 분석 기획, 고급 분석과 시각화 역량을 평가하는 국가공인 자격입니다.', 5, 250, true, null, array['데이터 이해', '데이터 처리 기술 이해', '데이터 분석 기획', '데이터 분석', '데이터 시각화'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '수학', '산업공학', '컴퓨터'], '데이터 분석 분야 최상위 자격으로, 실무형 분석 프로젝트 수행 능력을 증명할 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('computer1', '컴퓨터활용능력 1급', '컴활 1급', '대한상공회의소', 'national', '스프레드시트와 데이터베이스(사무 자동화) 활용 능력을 평가하는 국가기술자격입니다.', 3, 80, true, '제한 없음', array['컴퓨터 일반', '스프레드시트 일반', '데이터베이스 일반'], null, null, 'https://license.korcham.net', null, array['경영', '행정', '회계', '정보', '산업공학'], '공공기관·기업 사무 직무에서 폭넓게 인정되며, 엑셀·액세스 실무 능력을 증명합니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('computer2', '컴퓨터활용능력 2급', '컴활 2급', '대한상공회의소', 'national', '스프레드시트 활용 능력을 평가하는 국가기술자격입니다.', 2, 40, true, '제한 없음', array['컴퓨터 일반', '스프레드시트 일반'], null, null, 'https://license.korcham.net', null, array['경영', '행정', '회계', '정보'], '엑셀 활용 능력을 빠르게 증명할 수 있는 입문용 자격입니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('info_security', '정보보안기사', '정보보안기사', '한국방송통신전파진흥원 (KCA)', 'national', '시스템·네트워크·애플리케이션 보안과 정보보안 관리·법규를 평가하는 국가기술자격입니다.', 5, 200, true, null, array['시스템 보안', '네트워크 보안', '애플리케이션 보안', '정보보안 일반', '정보보안 관리 및 법규'], null, null, null, null, array['보안', '컴퓨터', '정보', '네트워크', '소프트웨어'], '정보보안 직무의 핵심 자격으로, 보안 전반에 대한 이론과 실무 지식을 증명합니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('linux2', '리눅스마스터 2급', '리눅스마스터', '한국정보통신진흥협회 (KAIT)', 'national_private', '리눅스 시스템 운영과 관리 능력을 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['리눅스 일반', '리눅스 운영 및 관리', '리눅스 활용'], null, null, 'https://www.ihd.or.kr', null, array['컴퓨터', '정보', '소프트웨어', '전자', '네트워크'], '서버·클라우드 직무의 기본인 리눅스 운영 역량을 증명할 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('network2', '네트워크관리사 2급', '네트워크관리사', '한국정보통신자격협회 (ICQA)', 'national_private', '네트워크 이론과 장비 운용, 서버 운영체제 활용 능력을 평가하는 국가공인 자격입니다.', 2, 60, true, '제한 없음', array['TCP/IP', '네트워크 일반', 'NOS', '네트워크 운용기기'], null, null, 'https://www.icqa.or.kr', null, array['정보통신', '네트워크', '전자', '컴퓨터', '정보'], '네트워크 직무 입문 자격으로 TCP/IP와 장비 운용의 기초를 다질 수 있습니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified'),
+  ('bigdata', '빅데이터분석기사', '빅분기', '한국데이터산업진흥원', 'national', '빅데이터 분석 기획, 탐색, 모델링, 결과 해석 역량을 평가하는 국가기술자격입니다.', 4, 150, true, null, array['빅데이터 분석 기획', '빅데이터 탐색', '빅데이터 모델링', '빅데이터 결과 해석'], null, null, 'https://www.dataq.or.kr', null, array['통계', '데이터', '컴퓨터', '수학', '산업공학'], '데이터 분야 국가기술자격으로, 분석 기획부터 모델링·해석까지 전 과정을 다룹니다.', true, '팀 내부 조사 (공식 홈페이지 확인 필요)', 'seed', 'unverified')
+-- 이미 있는 자격증은 관리자가 고친 내용을 덮어쓰지 않고, 비어 있는 출처만 채운다 (REQ-DAT-005)
+on conflict (id) do update set source_name = coalesce(public.certifications.source_name, excluded.source_name);
 
 insert into public.certification_job_roles (certification_id, job_role_id, relevance_score) values
   ('info_engineer', 'software_dev', 95),
@@ -187,14 +189,37 @@ insert into public.certification_topics (id, certification_id, title, descriptio
   ('bigdata-06', 'bigdata', '실기 (Python/R) 작업형 연습', '', 2160, 6)
 on conflict (id) do nothing;
 
-insert into public.job_postings (id, company, title, job_role_id, requirements, related_certification_ids, url, deadline, source, verified_at) values
-  ('00000000-0000-4000-8000-000000000101', '(샘플) 가나핀테크', '데이터 분석가 (신입)', 'data_analyst', array['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험'], array['sqld', 'adsp'], null, null, 'sample', null),
-  ('00000000-0000-4000-8000-000000000102', '(샘플) 다라클라우드', '클라우드 인프라 엔지니어', 'cloud_engineer', array['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성'], array['linux2', 'network2'], null, null, 'sample', null),
-  ('00000000-0000-4000-8000-000000000103', '(샘플) 마바소프트', '백엔드 개발자 (주니어)', 'software_dev', array['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업'], array['info_engineer', 'sqld'], null, null, 'sample', null),
-  ('00000000-0000-4000-8000-000000000104', '(샘플) 사아시큐리티', '보안 관제 요원', 'security', array['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해', '교대 근무 가능'], array['info_security', 'network2', 'linux2'], null, null, 'sample', null),
-  ('00000000-0000-4000-8000-000000000105', '(샘플) 자차공사', '전산직 신입사원', 'public_it', array['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격'], array['info_engineer', 'computer1'], null, null, 'sample', null),
-  ('00000000-0000-4000-8000-000000000106', '(샘플) 카타데이터랩', '데이터 엔지니어', 'data_engineer', array['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초'], array['sqld', 'sqlp', 'bigdata', 'linux2'], null, null, 'sample', null)
+insert into public.companies (id, name, industry, description, homepage_url, source_name, source_url, verification_status, verified_at) values
+  ('00000000-0000-4000-8000-000000000201', '(샘플) 가나핀테크', '핀테크', '결제·자산관리 서비스를 운영하는 가상 핀테크 기업', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null),
+  ('00000000-0000-4000-8000-000000000202', '(샘플) 다라클라우드', '클라우드 서비스', '기업용 클라우드 인프라를 제공하는 가상 기업', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null),
+  ('00000000-0000-4000-8000-000000000203', '(샘플) 마바소프트', '소프트웨어', 'B2B 소프트웨어를 개발하는 가상 기업', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null),
+  ('00000000-0000-4000-8000-000000000204', '(샘플) 사아시큐리티', '정보보안', '보안 관제·컨설팅을 제공하는 가상 기업', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null),
+  ('00000000-0000-4000-8000-000000000205', '(샘플) 자차공사', '공공기관', '전산직을 채용하는 가상 공공기관', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null),
+  ('00000000-0000-4000-8000-000000000206', '(샘플) 카타데이터랩', '데이터 플랫폼', '데이터 플랫폼을 구축하는 가상 기업', null, '팀 작성 샘플 (실제 기업 아님)', null, 'sample', null)
 on conflict (id) do nothing;
+
+insert into public.company_job_roles (company_id, job_role_id, required_skills) values
+  ('00000000-0000-4000-8000-000000000201', 'data_analyst', array['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험']),
+  ('00000000-0000-4000-8000-000000000201', 'data_engineer', array['SQL·데이터 모델링', 'ETL 파이프라인']),
+  ('00000000-0000-4000-8000-000000000202', 'cloud_engineer', array['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성']),
+  ('00000000-0000-4000-8000-000000000202', 'system_engineer', array['Linux 서버 운영', '모니터링']),
+  ('00000000-0000-4000-8000-000000000203', 'software_dev', array['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업']),
+  ('00000000-0000-4000-8000-000000000204', 'security', array['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해']),
+  ('00000000-0000-4000-8000-000000000204', 'network_engineer', array['TCP/IP', '보안 장비 이해']),
+  ('00000000-0000-4000-8000-000000000205', 'public_it', array['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격']),
+  ('00000000-0000-4000-8000-000000000205', 'is_manager', array['정보시스템 운영', '데이터베이스 관리']),
+  ('00000000-0000-4000-8000-000000000206', 'data_engineer', array['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초']),
+  ('00000000-0000-4000-8000-000000000206', 'data_analyst', array['SQL', '데이터 시각화'])
+on conflict do nothing;
+
+insert into public.job_postings (id, company, title, job_role_id, requirements, related_certification_ids, url, deadline, source, verified_at, company_id) values
+  ('00000000-0000-4000-8000-000000000101', '(샘플) 가나핀테크', '데이터 분석가 (신입)', 'data_analyst', array['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험'], array['sqld', 'adsp'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000201'),
+  ('00000000-0000-4000-8000-000000000102', '(샘플) 다라클라우드', '클라우드 인프라 엔지니어', 'cloud_engineer', array['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성'], array['linux2', 'network2'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000202'),
+  ('00000000-0000-4000-8000-000000000103', '(샘플) 마바소프트', '백엔드 개발자 (주니어)', 'software_dev', array['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업'], array['info_engineer', 'sqld'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000203'),
+  ('00000000-0000-4000-8000-000000000104', '(샘플) 사아시큐리티', '보안 관제 요원', 'security', array['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해', '교대 근무 가능'], array['info_security', 'network2', 'linux2'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000204'),
+  ('00000000-0000-4000-8000-000000000105', '(샘플) 자차공사', '전산직 신입사원', 'public_it', array['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격'], array['info_engineer', 'computer1'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000205'),
+  ('00000000-0000-4000-8000-000000000106', '(샘플) 카타데이터랩', '데이터 엔지니어', 'data_engineer', array['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초'], array['sqld', 'sqlp', 'bigdata', 'linux2'], null, null, 'sample', null, '00000000-0000-4000-8000-000000000206')
+on conflict (id) do update set company_id = coalesce(public.job_postings.company_id, excluded.company_id);
 
 insert into public.external_data_sources (id, name, kind, endpoint, enabled) values
   ('job_api_example', '채용 공고 수집 API (미연동 예시)', 'job_postings', null, false),

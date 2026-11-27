@@ -2,8 +2,8 @@ import { BarChart3, Clock, Flame, Table2, Target, TrendingUp } from 'lucide-reac
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ButtonLink, Card, Chip, EmptyState, PageHeader, ProgressBar, SectionTitle, StatCard } from '../components/ui'
-import { achievementRate, dailySeries, monthlySeries, planProgress, studyStreak, totalActualMinutes, weekAchievement, weeklySeries } from '../domain/stats'
-import { addDays, formatMinutes, startOfMonth } from '../lib/date'
+import { achievementRate, dailySeries, monthlySeries, planProgress, studyStreak, totalActualMinutes, weekAchievement, weeklyReport, weeklySeries } from '../domain/stats'
+import { addDays, formatMinutes, formatShortDate, startOfMonth, startOfWeek } from '../lib/date'
 import { useApp, useDerived } from '../store/AppStore'
 
 // 검증된 2색 팔레트 (dataviz validator: light 모드 전 항목 PASS)
@@ -27,11 +27,61 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   )
 }
 
+/** REQ-PRG-005: 요일별·시간대별 실제 학습 완료 데이터 기반 주간 리포트 */
+function WeeklyReportCard({ tasks, today, offset, setOffset }: { tasks: Parameters<typeof weeklyReport>[0]; today: string; offset: number; setOffset: (n: number) => void }) {
+  const r = useMemo(() => weeklyReport(tasks, addDays(startOfWeek(today), -7 * offset), today), [tasks, today, offset])
+  const maxMin = Math.max(1, ...r.byWeekday.map((d) => d.minutes))
+  const maxCnt = Math.max(1, ...r.byTime.map((b) => b.completed))
+  return (
+    <Card className="mt-5">
+      <SectionTitle
+        title="주간 학습 리포트"
+        sub={`${formatShortDate(r.weekStart)} ~ ${formatShortDate(r.weekEnd)} · 실제 완료 시각(한국 시간) 기준`}
+        action={<div className="flex gap-1"><Chip selected={offset === 1} onClick={() => setOffset(1)}>지난주</Chip><Chip selected={offset === 0} onClick={() => setOffset(0)}>이번 주</Chip></div>}
+      />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">집중도 높은 요일</p><p className="mt-1 font-bold text-slate-900">{r.bestWeekday ? `${r.bestWeekday.label}요일 · ${formatMinutes(r.bestWeekday.minutes)}` : '—'}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">많이 공부한 시간대</p><p className="mt-1 font-bold text-slate-900">{r.bestTime ? `${r.bestTime.label.split(' ')[0]} · ${r.bestTime.completed}건` : '—'}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">이 주 계획 달성률</p><p className="mt-1 font-bold text-slate-900">{r.achievement === null ? '—' : `${r.achievement}%`}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">최근 4주 평균 달성률</p><p className="mt-1 font-bold text-slate-900">{r.avgAchievement4w === null ? '—' : `${r.avgAchievement4w}%`}</p></div>
+      </div>
+      <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-semibold text-slate-600">요일별 실제 학습 시간</p>
+          <ul className="space-y-1.5">
+            {r.byWeekday.map((d) => (
+              <li key={d.weekday} className="flex items-center gap-2 text-xs">
+                <span className="w-4 text-slate-500">{d.label}</span>
+                <span className="h-3 flex-1 overflow-hidden rounded bg-slate-100"><span className="block h-full rounded" style={{ width: `${(d.minutes / maxMin) * 100}%`, background: C_ACTUAL }} /></span>
+                <span className="w-16 text-right tabular-nums text-slate-700">{formatMinutes(d.minutes)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-semibold text-slate-600">시간대별 완료 학습 수</p>
+          <ul className="space-y-1.5">
+            {r.byTime.map((b) => (
+              <li key={b.key} className="flex items-center gap-2 text-xs">
+                <span className="w-24 text-slate-500">{b.label}</span>
+                <span className="h-3 flex-1 overflow-hidden rounded bg-slate-100"><span className="block h-full rounded" style={{ width: `${(b.completed / maxCnt) * 100}%`, background: C_PLANNED }} /></span>
+                <span className="w-10 text-right tabular-nums text-slate-700">{b.completed}건</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-slate-500">이 주 실제 학습 합계 {formatMinutes(r.totalMinutes)} · 달성률 = 기간 내 예정 학습 중 완료한 비율</p>
+    </Card>
+  )
+}
+
 export default function Stats() {
   const { data, today } = useApp()
   const { activePlans, activeTasks, certOfPlan } = useDerived()
   const [range, setRange] = useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [table, setTable] = useState(false)
+  const [weekOffset, setWeekOffset] = useState(0)
   const tasks = data.tasks
 
   const daily = useMemo(() => dailySeries(tasks, addDays(today, -13), today), [tasks, today])
@@ -99,8 +149,10 @@ export default function Stats() {
             </ResponsiveContainer>
           </div>
         )}
-        <p className="mt-2 text-xs text-slate-500">계획: 해당 날짜에 원래 배정된 학습 시간 · 실제: 완료 체크한 날에 입력한 실제 공부 시간</p>
+        <p className="mt-2 text-xs text-slate-500">계획: 해당 날짜에 원래 배정된 학습 시간 · 실제: 완료한 날 기준 실제 공부 시간 합계 (실제 시간을 입력하지 않은 완료 항목은 예상 시간으로 계산)</p>
       </Card>
+
+      <WeeklyReportCard tasks={tasks} today={today} offset={weekOffset} setOffset={setWeekOffset} />
 
       <Card className="mt-5">
         <SectionTitle title="자격증별 진도율" />

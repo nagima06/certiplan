@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { KIND_LABEL } from '../components/TaskItem'
 import { Alert, Badge, Button, ButtonLink, Card, Chip, EmptyState, Field, Input, PageHeader, SectionTitle, Select } from '../components/ui'
 import { generatePlan, LEVEL_LABEL } from '../domain/planner'
+import { deriveFromWeekdayMinutes, profileDailyCap, weekdayMinutesOf } from '../domain/profile'
 import type { SkillLevel, Weekday } from '../domain/types'
 import { addDays, diffDays, formatKoreanDate, formatMinutes, formatShortDate, isValidDate, WEEKDAY_LABELS } from '../lib/date'
 import { useApp, useDerived } from '../store/AppStore'
@@ -21,14 +22,19 @@ export default function PlanCreate() {
 
   const [examDate, setExamDate] = useState(uc?.target_exam_date ?? addDays(today, 42))
   const [startDate, setStartDate] = useState(today)
+  // REQ-PLN-002: 하루 총 공부 가능 시간은 요일별 설정을 따른다
+  const wm = weekdayMinutesOf(profile)
+  const maxDaily = Math.max(15, ...wm)
+  const dailyCap = profileDailyCap(profile)
   const otherPlanMinutes = activeTasks.filter((t) => t.scheduled_date >= today && (!uc || planByUc.get(uc.id)?.id !== t.plan_id)).length > 0
-  const [daily, setDaily] = useState(Math.min(profile.daily_study_minutes, otherPlanMinutes ? Math.max(30, Math.round(profile.daily_study_minutes / 2 / 10) * 10) : profile.daily_study_minutes))
-  const [weekdays, setWeekdays] = useState<Weekday[]>(profile.study_weekdays)
+  const [daily, setDaily] = useState(Math.min(maxDaily, otherPlanMinutes ? Math.max(30, Math.round(maxDaily / 2 / 10) * 10) : maxDaily))
+  const [weekdays, setWeekdays] = useState<Weekday[]>(deriveFromWeekdayMinutes(wm).study_weekdays)
   const [level, setLevel] = useState<SkillLevel>(profile.skill_level)
   const [busy, setBusy] = useState(false)
 
   const existingPlan = uc ? planByUc.get(uc.id) : undefined
-  const inputsValid = isValidDate(examDate) && isValidDate(startDate) && startDate >= today && daily >= 15
+  // REQ-PLN-001: 목표 시험일은 계획 생성일(오늘) 이후
+  const inputsValid = isValidDate(examDate) && isValidDate(startDate) && startDate >= today && examDate > today && daily >= 15
 
   const draft = useMemo(() => {
     if (!uc || !cert || !inputsValid) return null
@@ -38,13 +44,13 @@ export default function PlanCreate() {
       level,
       startDate,
       examDate,
-      planDailyMinutes: Math.min(daily, profile.daily_study_minutes),
-      globalDailyMinutes: profile.daily_study_minutes,
+      planDailyMinutes: Math.min(daily, maxDaily),
+      globalDailyMinutes: dailyCap,
       weekdays,
       restDates: profile.rest_dates,
       otherTasks: activeTasks.filter((t) => t.plan_id !== existingPlan?.id),
     })
-  }, [uc, cert, inputsValid, catalog.topics, level, startDate, examDate, daily, profile.daily_study_minutes, profile.rest_dates, weekdays, activeTasks, existingPlan?.id])
+  }, [uc, cert, inputsValid, catalog.topics, level, startDate, examDate, daily, maxDaily, dailyCap, profile.rest_dates, weekdays, activeTasks, existingPlan?.id])
 
   const byDate = useMemo(() => {
     const m = new Map<string, NonNullable<typeof draft>['tasks']>()
@@ -59,7 +65,7 @@ export default function PlanCreate() {
   async function save() {
     if (!uc || !draft) return
     setBusy(true)
-    const plan = await createPlan({ userCert: uc, draft, startDate, targetDate: examDate, dailyMinutes: Math.min(daily, profile.daily_study_minutes), weekdays, level })
+    const plan = await createPlan({ userCert: uc, draft, startDate, targetDate: examDate, dailyMinutes: Math.min(daily, maxDaily), weekdays, level })
     setBusy(false)
     if (plan) navigate(`/plan/${plan.id}`, { replace: true })
   }
@@ -82,8 +88,8 @@ export default function PlanCreate() {
               <Input id="exam" type="date" min={addDays(startDate, 1)} value={examDate} onChange={(e) => setExamDate(e.target.value)} />
             </Field>
           </div>
-          <Field label="이 자격증 하루 공부 시간 (분)" htmlFor="daily" hint={`하루 전체 공부 가능 시간 ${profile.daily_study_minutes}분 이내 · 다른 자격증과 합산해 초과하지 않아요`}>
-            <Input id="daily" type="number" min={15} max={profile.daily_study_minutes} step={5} value={daily} onChange={(e) => setDaily(Number(e.target.value))} />
+          <Field label="이 자격증 하루 최대 공부 시간 (분)" htmlFor="daily" hint={`요일별 학습 가능 시간(설정)을 넘지 않고, 다른 자격증과 합산해도 초과하지 않아요 · 최대 ${maxDaily}분`}>
+            <Input id="daily" type="number" min={15} max={maxDaily} step={5} value={daily} onChange={(e) => setDaily(Number(e.target.value))} />
           </Field>
           <div>
             <p className="mb-1.5 text-sm font-semibold text-slate-700">공부 가능 요일</p>
@@ -124,8 +130,8 @@ export default function PlanCreate() {
                   <p>현재 조건으로는 시험 전까지 모든 학습을 마칠 수 없어요. 아래 제안을 적용해 보세요.</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {draft.suggestions.examDate && <Button size="sm" variant="outline" onClick={() => setExamDate(draft.suggestions.examDate!)}><Lightbulb className="size-3.5" /> 시험일을 {formatShortDate(draft.suggestions.examDate)} 이후로</Button>}
-                    {draft.suggestions.dailyMinutes && draft.suggestions.dailyMinutes <= profile.daily_study_minutes && <Button size="sm" variant="outline" onClick={() => setDaily(draft.suggestions.dailyMinutes!)}><Lightbulb className="size-3.5" /> 하루 {draft.suggestions.dailyMinutes}분으로 늘리기</Button>}
-                    {draft.suggestions.dailyMinutes && draft.suggestions.dailyMinutes > profile.daily_study_minutes && <ButtonLink to="/settings" variant="outline" className="!h-8 text-xs">이 자격증에만 하루 약 {draft.suggestions.dailyMinutes}분 필요 → 전체 공부 시간 늘리기</ButtonLink>}
+                    {draft.suggestions.dailyMinutes && draft.suggestions.dailyMinutes <= maxDaily && <Button size="sm" variant="outline" onClick={() => setDaily(draft.suggestions.dailyMinutes!)}><Lightbulb className="size-3.5" /> 하루 {draft.suggestions.dailyMinutes}분으로 늘리기</Button>}
+                    {draft.suggestions.dailyMinutes && draft.suggestions.dailyMinutes > maxDaily && <ButtonLink to="/settings" variant="outline" className="!h-8 text-xs">이 자격증에만 하루 약 {draft.suggestions.dailyMinutes}분 필요 → 전체 공부 시간 늘리기</ButtonLink>}
                   </div>
                 </Alert>
               )}

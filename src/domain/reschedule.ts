@@ -12,7 +12,7 @@
 // - 들어갈 자리가 없는 작업은 억지로 배정하지 않고 unplaced 로 돌려 경고·대안을 표시한다.
 import { addDays, diffDays } from '../lib/date'
 import { uuid } from '../lib/id'
-import { buildSlots, studyDays, usageByDate, type DaySlot, type StudyCalendarRule } from './capacity'
+import { buildSlots, capOf, studyDays, usageByDate, type DailyCap, type DaySlot, type StudyCalendarRule } from './capacity'
 import type { ISODate, ScheduleChangeEntry, StudyPlan, StudyScheduleChange, StudyTask } from './types'
 
 export const RESCHEDULE_MIN_CHUNK = 10
@@ -23,7 +23,7 @@ export interface RescheduleInput {
   includeToday: boolean
   plans: StudyPlan[]
   tasks: StudyTask[] // 사용자 전체 작업
-  globalDailyMinutes: number
+  globalDailyMinutes: DailyCap
   restDates: ISODate[]
   planIds?: string[]
   /** 지정 시 날짜와 무관하게 이 작업들만 옮긴다 (예: 미래 날짜를 휴식일로 지정할 때) */
@@ -103,7 +103,9 @@ export function computeReschedule(input: RescheduleInput): RescheduleResult {
     : findOverdueTasks(input.tasks, today, includeToday)
   const overdueIds = new Set(overdueAll.map((t) => t.id))
   // 이동 대상은 용량 계산에서 제외 (과거/오늘 날짜라 어차피 배정 범위 밖이지만 명시적으로 제외)
-  const capacityTasks = () => [...working.values()].filter((t) => !overdueIds.has(t.id) || t.status !== 'pending')
+  // 하루 용량은 '진행 중(active)' 계획의 작업만 차지한다 — 일시 중지·완료·보관 계획의 작업은 다른 계획을 막지 않음 (REQ-PLN-010)
+  const activePlanIds = new Set(input.plans.filter((p) => p.status === 'active').map((p) => p.id))
+  const capacityTasks = () => [...working.values()].filter((t) => activePlanIds.has(t.plan_id) && (!overdueIds.has(t.id) || t.status !== 'pending'))
 
   const perPlan: PlanRescheduleResult[] = []
   const changes: StudyScheduleChange[] = []
@@ -112,7 +114,7 @@ export function computeReschedule(input: RescheduleInput): RescheduleResult {
     const moved = overdueAll.filter((t) => t.plan_id === plan.id)
     if (moved.length === 0) continue
     const rule: StudyCalendarRule = { weekdays: plan.study_weekdays, restDates: input.restDates }
-    const days = studyDays(startDate, plan.target_date, rule)
+    const days = studyDays(startDate, plan.target_date, rule).filter((d) => capOf(input.globalDailyMinutes, d) > 0)
     const all = capacityTasks()
     const slots = buildSlots(days, {
       globalDailyMinutes: input.globalDailyMinutes,

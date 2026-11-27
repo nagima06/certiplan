@@ -21,6 +21,7 @@ export default function CertDetail() {
   const prereqs = catalog.relations.filter((r) => r.certification_id === cert.id && r.relation === 'prerequisite')
   const next = catalog.relations.filter((r) => r.related_id === cert.id && r.relation === 'prerequisite')
   const postings = catalog.jobPostings.filter((p) => p.related_certification_ids.includes(cert.id))
+  const schedules = catalog.examSchedules.filter((x) => x.certification_id === cert.id && x.verification_status !== 'rejected').sort((a, b) => a.registration_start.localeCompare(b.registration_start))
   const uc = data.userCerts.find((u) => u.certification_id === cert.id)
   const plan = uc ? planByUc.get(uc.id) : undefined
   const totalMin = topics.reduce((s, t) => s + t.estimated_minutes, 0)
@@ -53,9 +54,28 @@ export default function CertDetail() {
               <Info label="응시료" value={<NeedsCheck value={cert.exam_fee_note} />} />
               <Info label="공식 홈페이지" value={cert.official_url ? <a href={cert.official_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline">{cert.official_url.replace(/^https?:\/\//, '')} <ExternalLink className="size-3.5" /></a> : <NeedsCheck value={null} />} />
               <Info label="정보 확인 날짜" value={cert.verified_at ? formatKoreanDate(cert.verified_at, false) : <span className="font-medium text-amber-700">미확인</span>} />
+              <Info label="정보 출처" value={cert.source_name ?? <NeedsCheck value={null} />} />
+              <Info label="수집 방식 · 검증 상태" value={<>{{ seed: '팀 조사(초기 데이터)', manual: '관리자 입력', api: '자동 수집' }[cert.collection_method]} <Badge tone={cert.verification_status === 'verified' ? 'green' : cert.verification_status === 'needs_update' ? 'rose' : 'amber'}>{{ verified: '검증됨', unverified: '미검증', needs_update: '갱신 필요' }[cert.verification_status]}</Badge></>} />
             </dl>
             {!cert.verified_at && (
               <div className="mt-4"><Alert tone="amber" title="공식 정보로 최종 확인이 필요해요">응시 자격·시험 일정·응시료는 검증된 정보만 표시하며, 확인되지 않은 항목은 ‘확인 필요’로 표시합니다. 접수 전 반드시 공식 홈페이지를 확인하세요.</Alert></div>
+            )}
+          </Card>
+
+          <Card>
+            <SectionTitle title="원서 접수 일정" sub="공식 출처로 확인된 일정만 알림에 사용해요" />
+            {schedules.length === 0 ? (
+              <p className="text-sm"><NeedsCheck value={null} /> <span className="text-slate-500">— 확인된 접수 일정이 없어 접수 알림을 보내지 않아요. 공식 홈페이지를 확인하세요.</span></p>
+            ) : (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {schedules.map((sc) => (
+                  <li key={sc.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="font-medium text-slate-800">{sc.round_name}</span>
+                    <span className="text-xs text-slate-600">접수 {formatKoreanDate(sc.registration_start, false)}{sc.registration_end ? ` ~ ${formatKoreanDate(sc.registration_end, false)}` : ''}{sc.exam_date ? ` · 시험 ${formatKoreanDate(sc.exam_date, false)}` : ''}</span>
+                    <Badge tone={sc.verification_status === 'verified' ? 'green' : 'amber'}>{sc.verification_status === 'verified' ? `확인됨 ${sc.verified_at ?? ''}` : '미확인 · 알림 미발송'}</Badge>
+                  </li>
+                ))}
+              </ul>
             )}
           </Card>
 

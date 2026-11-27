@@ -26,7 +26,7 @@ async function main() {
   const counts: Array<[string, number]> = [['job_roles', 10], ['certifications', 12], ['certification_topics', 82], ['certification_job_roles', 1], ['job_postings', 1]]
   for (const [t, min] of counts) {
     const { count, error } = await sb.from(t).select('*', { count: 'exact', head: true })
-    if (error) bad(`${t} 조회 실패: ${error.message}`, error.code === '42P01' || /does not exist|schema cache/.test(error.message) ? '마이그레이션 SQL 을 실행했는지 확인하세요 (2단계)' : undefined)
+    if (error || count === null) bad(`${t} 조회 실패: ${error?.message ?? '테이블 없음'}`, error?.code === '42P01' || /does not exist|schema cache/.test(error?.message ?? '') || count === null ? '마이그레이션 SQL 을 실행했는지 확인하세요 (2단계)' : undefined)
     else if ((count ?? 0) < min) bad(`${t}: ${count}건 (기대 ${min}건 이상)`, '시드 SQL(supabase/seed.sql)을 실행하세요 (2단계)')
     else ok(`${t}: ${count}건`)
   }
@@ -38,6 +38,24 @@ async function main() {
     else if (error) bad(`${t} 예상하지 못한 오류: ${error.message}`)
     else bad(`비로그인 상태에서 ${t} 데이터가 보입니다!`, 'RLS 가 꺼져 있습니다. 마이그레이션을 다시 확인하세요.')
   }
+
+  // 요구사항 v2 마이그레이션(20261127000000_requirements_v2.sql) 적용 여부
+  const v2 = await sb.from('companies').select('*', { count: 'exact', head: true })
+  if (v2.error || v2.count === null) bad('v2 마이그레이션 미적용: companies 테이블이 없습니다', 'SQL Editor 에서 supabase/migrations/20261127000000_requirements_v2.sql 실행 후 seed.sql 을 다시 실행하세요')
+  else if ((v2.count ?? 0) < 6) bad(`companies: ${v2.count}건 (샘플 6건 기대)`, 'v2 마이그레이션 후 supabase/seed.sql 을 다시 실행하세요')
+  else ok(`v2 마이그레이션 적용됨 (companies ${v2.count}건)`)
+  const sched = await sb.from('certification_exam_schedules').select('*', { count: 'exact', head: true })
+  if (sched.error || sched.count === null) bad('certification_exam_schedules 테이블이 없습니다 (v2 미적용)')
+  else ok(`접수 일정 테이블: ${sched.count}건 (확인된 일정만 알림에 사용)`)
+  const ens = await sb.rpc('ensure_my_profile')
+  if (ens.error && /Could not find the function|does not exist/.test(ens.error.message)) bad('ensure_my_profile 함수가 없습니다', 'v2 마이그레이션을 실행하세요')
+  else if (ens.error) ok('ensure_my_profile 함수 존재, 비로그인 실행 차단됨')
+  const inq = await sb.from('inquiries').select('*').limit(1)
+  if (inq.error && /permission denied|row-level/.test(inq.error.message)) ok('비로그인 상태에서 inquiries 접근 차단됨')
+  else if (inq.error && /schema cache|does not exist/.test(inq.error.message)) bad('inquiries 테이블이 없습니다 (v2 미적용)')
+  else if (inq.error) bad(`inquiries 검사 실패: ${inq.error.message}`)
+  else if ((inq.data ?? []).length === 0) ok('비로그인 상태에서 inquiries 접근 차단됨 (0건)')
+  else bad('비로그인 상태에서 문의가 보입니다!', 'RLS 확인 필요')
 
   const rpc = await sb.rpc('apply_task_changes', { p_upserts: [], p_deletes: [], p_change: null })
   if (!rpc.error) bad('비로그인 상태에서 RPC 실행이 허용됩니다', '마이그레이션의 revoke/grant 구문을 확인하세요')

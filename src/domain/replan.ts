@@ -3,7 +3,7 @@
 // - 오늘 이전의 미완료 작업은 'rescheduled' 로 남기고(기록 보존), 오늘 이후 대기 작업은 삭제 후 새로 배정한다.
 // - 남은 학습량 = 대기 작업들의 시간을 단원(키)별로 합산 → 원래 순서대로 새 기간에 다시 분배.
 import { uuid } from '../lib/id'
-import { buildSlots, studyDays, usageByDate, type StudyCalendarRule, type WorkItem } from './capacity'
+import { buildSlots, capOf, studyDays, usageByDate, type DailyCap, type StudyCalendarRule, type WorkItem } from './capacity'
 import { finalizeDraft, type PlanDraft } from './planner'
 import type { ISODate, ScheduleChangeEntry, StudyPlan, StudyScheduleChange, StudyTask, Weekday } from './types'
 
@@ -14,7 +14,7 @@ export interface ReplanInput {
   today: ISODate
   newTargetDate: ISODate
   planDailyMinutes: number
-  globalDailyMinutes: number
+  globalDailyMinutes: DailyCap
   weekdays: Weekday[]
   restDates: ISODate[]
   nowIso: string
@@ -57,7 +57,7 @@ export function computeReplan(input: ReplanInput): ReplanResult {
   const others = input.tasks.filter((t) => t.plan_id !== plan.id)
   const doneThisPlan = planTasks.filter((t) => t.status === 'done')
   const rule: StudyCalendarRule = { weekdays: input.weekdays, restDates: input.restDates }
-  const days = studyDays(today, input.newTargetDate, rule)
+  const days = studyDays(today, input.newTargetDate, rule).filter((d) => capOf(input.globalDailyMinutes, d) > 0)
   const globalUsage = usageByDate([...others, ...doneThisPlan])
   const slots = buildSlots(days, {
     globalDailyMinutes: input.globalDailyMinutes,

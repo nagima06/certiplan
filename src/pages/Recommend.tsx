@@ -25,9 +25,9 @@ export default function Recommend() {
   const inRoadmap = new Set(data.userCerts.map((u) => u.certification_id))
 
   const recs = useMemo(
-    () => recommendCertifications({ jobRoleIds: roles, major: profile.major, skillLevel: profile.skill_level, heldCertIds: held }, catalog),
+    () => recommendCertifications({ jobRoleIds: roles, primaryJobRoleId: roles.includes(profile.primary_job_role_id ?? '') ? profile.primary_job_role_id : null, major: profile.major, skillLevel: profile.skill_level, heldCertIds: held }, catalog),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roles, profile.major, profile.skill_level, catalog, held.join()],
+    [roles, profile.primary_job_role_id, profile.major, profile.skill_level, catalog, held.join()],
   )
   const roleName = new Map(catalog.jobRoles.map((r) => [r.id, r.name]))
   const certName = new Map(catalog.certifications.map((c) => [c.id, c.short_name || c.name]))
@@ -58,7 +58,7 @@ export default function Recommend() {
         <p className="mb-2 text-sm font-semibold text-slate-700">관심 직무 <span className="font-normal text-slate-500">(바꿔 보면서 추천을 비교할 수 있어요. 저장은 설정에서)</span></p>
         <div className="flex flex-wrap gap-2">
           {catalog.jobRoles.map((r) => (
-            <Chip key={r.id} selected={roles.includes(r.id)} onClick={() => setRoles((xs) => (xs.includes(r.id) ? xs.filter((x) => x !== r.id) : [...xs, r.id]))}>{r.name}</Chip>
+            <Chip key={r.id} selected={roles.includes(r.id)} onClick={() => setRoles((xs) => (xs.includes(r.id) ? xs.filter((x) => x !== r.id) : [...xs, r.id]))}>{r.id === profile.primary_job_role_id ? '★ ' : ''}{r.name}</Chip>
           ))}
         </div>
       </Card>
@@ -76,7 +76,13 @@ export default function Recommend() {
               <RecCard key={r.certification.id} r={r} added={inRoadmap.has(r.certification.id)} onAdd={() => addToRoadmap(r.certification.id)} roleName={roleName} certName={certName} />
             ))}
           </ol>
-          <p className="mt-4 text-xs text-slate-500">점수 = 직무 연관성(최대 {SCORE_LIMITS.jobRelevance}) + 전공 적합도({SCORE_LIMITS.majorFit}) + 역량-난이도 적합도({SCORE_LIMITS.skillFit}) + 보유 자격 연계(±) + 선수 지식 보정(−). 예상 학습 시간은 서비스 추정치입니다.</p>
+          {held.length > 0 && (
+            <Card className="mt-5">
+              <p className="text-sm font-semibold text-slate-800">이미 취득한 자격증 <span className="font-normal text-slate-500">(추천에서 제외, 연계 자격 점수에 반영)</span></p>
+              <div className="mt-2 flex flex-wrap gap-1.5">{held.map((id) => <Badge key={id} tone="green">✓ 취득 · {certName.get(id)}</Badge>)}</div>
+            </Card>
+          )}
+          <p className="mt-4 text-xs text-slate-500">★ = 대표 희망 직무(연관도 100% 반영, 다른 관심 직무는 85%). 점수 = 직무 연관성(최대 {SCORE_LIMITS.jobRelevance}) + 전공 적합도({SCORE_LIMITS.majorFit}) + 역량-난이도 적합도({SCORE_LIMITS.skillFit}) + 보유 자격 연계(±) + 선수 지식 보정(−). 예상 학습 시간은 서비스 추정치입니다.</p>
         </>
       )}
     </div>
@@ -95,6 +101,7 @@ function RecCard({ r, added, onAdd, roleName, certName }: { r: Recommendation; a
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-bold text-slate-900">{c.name}</h3>
             <Badge tone="brand">추천 점수 {r.score}</Badge>
+            <Badge tone="slate">미취득</Badge>
             {r.missingPrerequisiteIds.length > 0 && <Badge tone="amber">선수: {r.missingPrerequisiteIds.map((i) => certName.get(i)).join(', ')}</Badge>}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">

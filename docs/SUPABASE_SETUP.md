@@ -36,10 +36,11 @@
 2. 프로젝트의 `supabase/migrations/20261123000000_init.sql` 내용을 **전체 복사·붙여넣기** → **Run**
    - "Success. No rows returned" 가 나오면 성공
    - 실행 중 "destructive operation" 경고 창이 뜨면 내용 확인 후 실행 (새 프로젝트이므로 지울 데이터 없음)
-3. 다시 **New query** → `supabase/seed.sql` 전체 붙여넣기 → **Run**
-4. 확인: **Table Editor** 에서 `certifications` 12행, `certification_topics` 82행, `job_roles` 10행
+3. 다시 **New query** → `supabase/migrations/20261127000000_requirements_v2.sql` 전체 붙여넣기 → **Run** (요구사항 v2: 약관·학년·요일별 시간·일시 중지·목표 완료·학습 시간·기업·접수 일정·문의)
+4. 다시 **New query** → `supabase/seed.sql` 전체 붙여넣기 → **Run**
+5. 확인: **Table Editor** 에서 `certifications` 12행, `companies` 6행(샘플), `certification_topics` 82행, `job_roles` 10행
 
-> 두 파일은 반드시 이 순서로, 각각 **한 번만** 실행하세요. 마이그레이션을 다시 실행하면 "already exists" 오류가 납니다(그 경우 새 프로젝트에서 다시 하는 것이 가장 간단합니다). 시드는 여러 번 실행해도 안전합니다.
+> 마이그레이션 두 파일은 반드시 이 순서로, 각각 **한 번만** 실행하세요. **이미 init.sql 을 실행한 프로젝트는 v2 파일과 seed.sql 만 실행**하면 됩니다. 마이그레이션을 다시 실행하면 "already exists" 오류가 납니다(그 경우 새 프로젝트에서 다시 하는 것이 가장 간단합니다). 시드는 여러 번 실행해도 안전합니다.
 
 이 마이그레이션이 만드는 것: 테이블 16개, PK/FK/UNIQUE/CHECK 제약, 인덱스, **모든 테이블 RLS**, 명시적 GRANT, 가입 시 프로필 자동 생성 트리거, 권한 상승 차단 트리거, RPC 4개(`apply_task_changes`, `save_profile`, `delete_my_data`, `delete_my_account`).
 

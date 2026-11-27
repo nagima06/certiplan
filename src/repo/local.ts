@@ -1,7 +1,8 @@
 // 데모 모드 저장소 — 브라우저 localStorage 에 JSON 으로 저장한다 (새로고침해도 유지).
 // Google 인증·Supabase 설정 없이 모든 핵심 학습 기능을 체험할 수 있다.
 import { SEED_CATALOG } from '../data/catalog'
-import type { AppNotification, Catalog, UserData } from '../domain/types'
+import { withActualFromLogs } from '../domain/timelog'
+import type { AppNotification, Catalog, Company, CompanyJobRole, ExamSchedule, Inquiry, PlanStatusEvent, Profile, StudyPlan, StudyTimeLog, UserData } from '../domain/types'
 import type { Repository, TaskChangeSet } from './types'
 
 export interface KeyValueStorage {
@@ -15,8 +16,41 @@ const CATALOG_KEY = 'certiplan.demo.catalog.v1'
 
 type Store = Record<string, UserData>
 
-const emptyUser = (): UserData => ({ profile: null, jobRoleIds: [], userCerts: [], plans: [], tasks: [], changes: [], notifications: [] })
+const emptyUser = (): UserData => ({ profile: null, jobRoleIds: [], userCerts: [], plans: [], tasks: [], changes: [], notifications: [], timeLogs: [], planEvents: [], inquiries: [] })
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/** 이전 버전에서 저장된 데모 데이터에 새 필드가 없어도 그대로 쓸 수 있게 채운다 (기존 학습 이력 보존) */
+export function normalizeUserData(u: Partial<UserData>): UserData {
+  const base = emptyUser()
+  const profile = u.profile
+    ? ({ grade: null, primary_job_role_id: u.jobRoleIds?.[0] ?? null, weekday_minutes: null, terms_agreed_at: null, terms_version: null, ...(u.profile as Partial<Profile>) } as Profile)
+    : null
+  // 데모 사용자는 실제 개인정보가 없으므로 기존 데모 데이터에는 '데모' 약관 버전을 기록한다
+  if (profile && profile.id === 'demo-user' && !profile.terms_agreed_at && profile.onboarded) {
+    profile.terms_agreed_at = profile.created_at
+    profile.terms_version = 'demo'
+  }
+  return {
+    ...base,
+    ...u,
+    profile,
+    plans: (u.plans ?? []).map((p) => ({ completed_at: null, completion_percent: null, paused_at: null, ...(p as Partial<StudyPlan>) }) as StudyPlan),
+    timeLogs: u.timeLogs ?? [],
+    planEvents: u.planEvents ?? [],
+    inquiries: u.inquiries ?? [],
+  }
+}
+
+export function normalizeCatalog(c: Partial<Catalog>): Catalog {
+  return {
+    ...SEED_CATALOG,
+    ...c,
+    certifications: (c.certifications ?? SEED_CATALOG.certifications).map((x) => ({ source_name: null, collection_method: 'seed' as const, verification_status: 'unverified' as const, ...(x as Partial<Catalog['certifications'][number]>) })),
+    companies: c.companies ?? SEED_CATALOG.companies,
+    companyJobRoles: c.companyJobRoles ?? SEED_CATALOG.companyJobRoles,
+    examSchedules: c.examSchedules ?? SEED_CATALOG.examSchedules,
+  } as Catalog
+}
 
 export class LocalRepository implements Repository {
   readonly mode = 'demo' as const
@@ -41,7 +75,7 @@ export class LocalRepository implements Repository {
   }
   private update(userId: string, fn: (u: UserData) => void) {
     const s = this.read()
-    const u = s[userId] ?? emptyUser()
+    const u = normalizeUserData(s[userId] ?? emptyUser())
     fn(u)
     s[userId] = u
     this.write(s)
@@ -68,7 +102,7 @@ export class LocalRepository implements Repository {
   async loadCatalog(): Promise<Catalog> {
     try {
       const raw = this.storage.getItem(CATALOG_KEY)
-      if (raw) return JSON.parse(raw) as Catalog
+      if (raw) return normalizeCatalog(JSON.parse(raw) as Partial<Catalog>)
     } catch {
       /* 손상된 데이터는 초기값으로 */
     }
@@ -81,7 +115,7 @@ export class LocalRepository implements Repository {
   }
 
   async loadUserData(userId: string): Promise<UserData> {
-    return clone(this.read()[userId] ?? emptyUser())
+    return normalizeUserData(clone(this.read()[userId] ?? emptyUser()))
   }
 
   async saveProfile(profile: UserData['profile'] & object, jobRoleIds: string[]) {
@@ -112,7 +146,10 @@ export class LocalRepository implements Repository {
       const planIds = new Set(u.plans.filter((p) => p.user_certification_id === id).map((p) => p.id))
       u.userCerts = u.userCerts.filter((x) => x.id !== id)
       u.plans = u.plans.filter((p) => !planIds.has(p.id)) // ON DELETE CASCADE 와 동일
+      const taskIds = new Set(u.tasks.filter((t) => planIds.has(t.plan_id)).map((t) => t.id))
       u.tasks = u.tasks.filter((t) => !planIds.has(t.plan_id))
+      u.timeLogs = (u.timeLogs ?? []).filter((l) => !taskIds.has(l.task_id))
+      u.planEvents = (u.planEvents ?? []).filter((e) => !planIds.has(e.plan_id))
       u.changes = u.changes.filter((c) => !c.plan_id || !planIds.has(c.plan_id))
     }
     this.write(s)
@@ -184,6 +221,104 @@ export class LocalRepository implements Repository {
     const s = this.read()
     for (const u of Object.values(s)) u.notifications = u.notifications.filter((n) => !ids.includes(n.id))
     this.write(s)
+  }
+
+  async ensureProfile(userId: string) {
+    return { created: false, isNewUser: !this.read()[userId]?.profile?.onboarded }
+  }
+
+  async applyPlanTransition(plan: StudyPlan, event: PlanStatusEvent | null, set: TaskChangeSet) {
+    if (plan.status === 'completed') {
+      const u = await this.loadUserData(plan.user_id)
+      const pending = u.tasks.some((t) => t.plan_id === plan.id && t.status === 'pending' && !set.deletes.includes(t.id) && !set.upserts.some((x) => x.id === t.id && x.status !== 'pending'))
+      if (pending) throw new Error('아직 완료하지 않은 학습이 있어 목표를 완료할 수 없습니다.') // DB 트리거와 같은 규칙
+    }
+    if (set.upserts.length || set.deletes.length || set.change) await this.applyTaskChanges({ ...set, upserts: set.upserts.length ? set.upserts : [], change: set.change ?? null })
+    this.update(plan.user_id, (u) => {
+      u.plans = u.plans.map((p) => (p.id === plan.id ? clone(plan) : p))
+      if (event) u.planEvents.unshift(clone(event))
+    })
+  }
+
+  async addTimeLog(log: StudyTimeLog) {
+    this.update(log.user_id, (u) => {
+      const task = u.tasks.find((t) => t.id === log.task_id)
+      if (!task) throw new Error('학습 항목을 찾을 수 없습니다.')
+      const total = u.timeLogs.filter((l) => l.task_id === log.task_id).reduce((s2, l) => s2 + l.minutes, 0)
+      if (log.minutes < 1 || log.minutes > 720 || total + log.minutes > 1440) throw new Error('공부 시간은 1~720분, 학습 항목 합계 1440분 이내로 입력하세요.')
+      u.timeLogs.push(clone(log))
+      u.tasks = u.tasks.map((t) => (t.id === log.task_id ? withActualFromLogs(t, u.timeLogs) : t))
+    })
+  }
+
+  async deleteTimeLog(log: StudyTimeLog) {
+    this.update(log.user_id, (u) => {
+      u.timeLogs = u.timeLogs.filter((l) => l.id !== log.id)
+      const left = u.timeLogs.filter((l) => l.task_id === log.task_id)
+      u.tasks = u.tasks.map((t) => (t.id === log.task_id ? { ...t, actual_minutes: left.length ? left.reduce((s2, l) => s2 + l.minutes, 0) : null } : t))
+    })
+  }
+
+  async createInquiry(inq: Inquiry) {
+    this.update(inq.user_id, (u) => {
+      u.inquiries.unshift(clone({ ...inq, status: 'received', admin_note: null, resolved_at: null }))
+    })
+  }
+
+  async listAllInquiries() {
+    return Object.values(this.read()).flatMap((u) => normalizeUserData(u).inquiries)
+  }
+
+  async updateInquiryStatus(inq: Inquiry) {
+    this.update(inq.user_id, (u) => {
+      u.inquiries = u.inquiries.map((x) =>
+        x.id === inq.id
+          ? { ...x, status: inq.status, admin_note: inq.admin_note, updated_at: new Date().toISOString(), resolved_at: inq.status === 'resolved' || inq.status === 'rejected' ? x.resolved_at ?? new Date().toISOString() : null }
+          : x,
+      )
+    })
+  }
+
+  async saveJobRole(role: Catalog['jobRoles'][number]) {
+    if (role.required_skills.length < 3) throw new Error('직무별 주요 역량은 3개 이상이어야 합니다.')
+    await this.writeCatalog((c) => {
+      const i = c.jobRoles.findIndex((x) => x.id === role.id)
+      if (i >= 0) c.jobRoles[i] = clone(role)
+      else c.jobRoles.push(clone(role))
+    })
+  }
+
+  async saveCompany(company: Company, roles: CompanyJobRole[]) {
+    await this.writeCatalog((c) => {
+      const i = c.companies.findIndex((x) => x.id === company.id)
+      if (c.companies.some((x) => x.name === company.name && x.id !== company.id)) throw new Error('같은 이름의 기업이 이미 있습니다.')
+      if (i >= 0) c.companies[i] = clone(company)
+      else c.companies.push(clone(company))
+      c.companyJobRoles = [...c.companyJobRoles.filter((m) => m.company_id !== company.id), ...clone(roles)]
+    })
+  }
+
+  async deleteCompany(id: string) {
+    await this.writeCatalog((c) => {
+      c.companies = c.companies.filter((x) => x.id !== id)
+      c.companyJobRoles = c.companyJobRoles.filter((m) => m.company_id !== id)
+      c.jobPostings = c.jobPostings.map((p) => (p.company_id === id ? { ...p, company_id: null } : p))
+    })
+  }
+
+  async saveExamSchedule(sc: ExamSchedule) {
+    if (sc.verification_status === 'verified' && (!sc.source_url || !sc.verified_at)) throw new Error('검증됨으로 표시하려면 출처 링크와 확인일이 필요합니다.')
+    await this.writeCatalog((c) => {
+      const i = c.examSchedules.findIndex((x) => x.id === sc.id)
+      if (i >= 0) c.examSchedules[i] = clone(sc)
+      else c.examSchedules.push(clone(sc))
+    })
+  }
+
+  async deleteExamSchedule(id: string) {
+    await this.writeCatalog((c) => {
+      c.examSchedules = c.examSchedules.filter((x) => x.id !== id)
+    })
   }
 
   async savePushSubscription() {

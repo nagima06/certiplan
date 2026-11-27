@@ -56,6 +56,12 @@ async function main() {
   let planId = ''
   let firstTaskId = ''
 
+  await step('REQ-USR-003 ensure_my_profile 반복 호출해도 프로필 1개', async () => {
+    const r1 = await repoA.ensureProfile()
+    const r2 = await repoA.ensureProfile()
+    assert(!r1.created && !r2.created, '이미 있는 프로필을 다시 만들었습니다')
+  })
+
   await step('가입 시 프로필 자동 생성 (트리거)', async () => {
     const d = await repoA.loadUserData(A.uid)
     assert(d.profile?.id === A.uid, '프로필이 없습니다. handle_new_user 트리거를 확인하세요.')
@@ -64,7 +70,7 @@ async function main() {
 
   await step('사용자 A: 온보딩 프로필·관심 직무 저장', async () => {
     const d = await repoA.loadUserData(A.uid)
-    const profile: Profile = { ...d.profile!, name: '통합테스트A', major: '통계학과', skill_level: 'beginner', daily_study_minutes: 120, study_weekdays: [1, 2, 3, 4, 5, 6], onboarded: true }
+    const profile: Profile = { ...d.profile!, name: '통합테스트A', major: '통계학과', skill_level: 'beginner', daily_study_minutes: 120, study_weekdays: [1, 2, 3, 4, 5, 6], onboarded: true, terms_agreed_at: new Date().toISOString(), terms_version: '2026-11', grade: '3', primary_job_role_id: 'data_analyst', weekday_minutes: [0, 120, 120, 120, 120, 120, 120] }
     await repoA.saveProfile(profile, ['data_analyst'])
   })
 
@@ -73,7 +79,7 @@ async function main() {
     await repoA.upsertUserCerts([uc])
     const draft = generatePlan({ certName: 'SQLD', topics: catalog.topics.filter((t) => t.certification_id === 'sqld'), level: 'beginner', startDate: today, examDate: uc.target_exam_date!, planDailyMinutes: 120, globalDailyMinutes: 120, weekdays: [1, 2, 3, 4, 5, 6], restDates: [], otherTasks: [] })
     assert(draft.feasible && draft.tasks.length > 0, '계획 생성 실패')
-    const plan: StudyPlan = { id: uuid(), user_id: A.uid, user_certification_id: uc.id, start_date: today, target_date: uc.target_exam_date!, daily_minutes: 120, study_weekdays: [1, 2, 3, 4, 5, 6], level: 'beginner', status: 'active', created_at: new Date().toISOString() }
+    const plan: StudyPlan = { id: uuid(), user_id: A.uid, user_certification_id: uc.id, start_date: today, target_date: uc.target_exam_date!, daily_minutes: 120, study_weekdays: [1, 2, 3, 4, 5, 6], level: 'beginner', status: 'active', created_at: new Date().toISOString(), completed_at: null, completion_percent: null, paused_at: null }
     const tasks = draftToTasks(draft, plan.id, A.uid, plan.created_at)
     await repoA.createPlan(plan, tasks, [])
     planId = plan.id
@@ -95,6 +101,36 @@ async function main() {
     const t = d.tasks.find((x) => x.id === firstTaskId)
     assert(t?.status === 'done' && t.actual_minutes === 42, `완료 기록: ${JSON.stringify(t)}`)
     assert(progressOf(d.tasks).percent > 0, '진도율이 0')
+  })
+
+  await step('REQ-PRG-007 실제 학습 시간 두 번 기록 → 합산 (DB 트리거)', async () => {
+    const d = await repoA.loadUserData(A.uid)
+    const t = d.tasks.find((x) => x.id !== firstTaskId && x.status === 'pending')!
+    await repoA.addTimeLog({ id: uuid(), task_id: t.id, user_id: A.uid, minutes: 20, studied_on: today, created_at: new Date().toISOString() })
+    await repoA.addTimeLog({ id: uuid(), task_id: t.id, user_id: A.uid, minutes: 35, studied_on: today, created_at: new Date().toISOString() })
+    const d2 = await repoA.loadUserData(A.uid)
+    assert(d2.tasks.find((x) => x.id === t.id)?.actual_minutes === 55, '실제 시간 합산 실패')
+    assert(d2.timeLogs.filter((l) => l.task_id === t.id).length === 2, '기록 2건이 아님')
+  })
+
+  await step('REQ-PLN-010 일시 중지 → 재개 (상태·이력 저장)', async () => {
+    const d = await repoA.loadUserData(A.uid)
+    const plan = d.plans.find((p) => p.id === planId)!
+    const now = new Date().toISOString()
+    await repoA.applyPlanTransition({ ...plan, status: 'paused', paused_at: now }, { id: uuid(), plan_id: plan.id, user_id: A.uid, event: 'pause', from_status: 'active', to_status: 'paused', note: '통합 테스트', details: {}, occurred_at: now }, { upserts: [], deletes: [] })
+    await repoA.applyPlanTransition({ ...plan, status: 'active', paused_at: null }, { id: uuid(), plan_id: plan.id, user_id: A.uid, event: 'resume', from_status: 'paused', to_status: 'active', note: '통합 테스트', details: {}, occurred_at: now }, { upserts: [], deletes: [] })
+    const d2 = await repoA.loadUserData(A.uid)
+    assert(d2.plans.find((p) => p.id === planId)?.status === 'active', '재개 실패')
+    assert(d2.planEvents.filter((e) => e.plan_id === planId).length >= 2, '상태 이력 없음')
+  })
+
+  await step('REQ-QLT-008 문의 등록 → 본인만 조회', async () => {
+    const now = new Date().toISOString()
+    await repoA.createInquiry({ id: uuid(), user_id: A.uid, category: 'app_bug', title: '통합 테스트 문의', content: '통합 테스트에서 등록한 문의입니다.', status: 'received', admin_note: null, created_at: now, updated_at: now, resolved_at: null })
+    const mine = await repoA.loadUserData(A.uid)
+    assert(mine.inquiries.some((q) => q.title === '통합 테스트 문의' && q.status === 'received'), '문의 저장 실패')
+    const other = await repoB.loadUserData(B.uid)
+    assert(!other.inquiries.some((q) => q.title === '통합 테스트 문의'), 'B 에게 A 의 문의가 보임')
   })
 
   await step('사용자 B는 A의 데이터를 볼 수 없음', async () => {

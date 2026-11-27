@@ -3,10 +3,13 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Chip, Field, Input, Modal, PageHeader, SectionTitle, Select, Toggle } from '../components/ui'
 import { useToast } from '../components/ui/Toast'
-import { DAILY_OPTIONS, SKILL_OPTIONS } from '../data/options'
+import { GRADE_OPTIONS, SKILL_OPTIONS } from '../data/options'
+import { WeekdayMinutesEditor } from '../components/WeekdayMinutesEditor'
+import { deriveFromWeekdayMinutes, validateWeekdayMinutes, weekdayMinutesOf } from '../domain/profile'
+import { validateNotifyTime } from '../domain/notifications'
+import { Link } from 'react-router-dom'
 import { MAJORS } from '../data/majors'
-import type { NotificationSettings, Profile, SkillLevel, Weekday } from '../domain/types'
-import { WEEKDAY_LABELS } from '../lib/date'
+import type { Grade, NotificationSettings, Profile, SkillLevel } from '../domain/types'
 import { isPushConfigured } from '../lib/env'
 import { notificationPermission, pushSupport, requestNotificationPermission, showBrowserNotification, subscribePush, unsubscribePush } from '../lib/push'
 import { useApp } from '../store/AppStore'
@@ -16,22 +19,25 @@ export default function Settings() {
   const toast = useToast()
   const navigate = useNavigate()
   const p = data.profile!
-  const [form, setForm] = useState<Profile>(p)
+  const [form, setForm] = useState<Profile>({ ...p, weekday_minutes: weekdayMinutesOf(p) })
   const [roles, setRoles] = useState<string[]>(data.jobRoleIds)
   const [saving, setSaving] = useState(false)
   const [confirm, setConfirm] = useState<'data' | 'account' | null>(null)
   const [confirmText, setConfirmText] = useState('')
   const [perm, setPerm] = useState(notificationPermission())
   const [pushBusy, setPushBusy] = useState(false)
-  const dirty = JSON.stringify(form) !== JSON.stringify(p) || roles.join() !== data.jobRoleIds.join()
-  const valid = form.name.trim().length > 0 && form.name.length <= 20 && form.daily_study_minutes >= 15 && form.daily_study_minutes <= 960 && form.study_weekdays.length > 0 && roles.length > 0
+  const dirty = JSON.stringify(form) !== JSON.stringify({ ...p, weekday_minutes: weekdayMinutesOf(p) }) || roles.join() !== data.jobRoleIds.join()
+  const wmError = validateWeekdayMinutes(form.weekday_minutes ?? [])
+  const timeError = validateNotifyTime(form.notification_settings.studyStartTime)
+  const valid = form.name.trim().length > 0 && form.name.length <= 20 && !wmError && !timeError && !!form.primary_job_role_id
   const ns = form.notification_settings
   const setNs = (patch: Partial<NotificationSettings>) => setForm((f) => ({ ...f, notification_settings: { ...f.notification_settings, ...patch } }))
   const support = pushSupport()
 
   async function save() {
     setSaving(true)
-    await saveProfile({ ...form, name: form.name.trim(), major: form.major.trim() }, roles)
+    const derived = deriveFromWeekdayMinutes(form.weekday_minutes!)
+    await saveProfile({ ...form, ...derived, name: form.name.trim(), major: form.major.trim() }, [...new Set([form.primary_job_role_id!, ...roles])])
     setSaving(false)
   }
 
@@ -74,6 +80,9 @@ export default function Settings() {
             <Input id="s-major" list="majors" maxLength={60} value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })} />
             <datalist id="majors">{MAJORS.map((m) => <option key={m} value={m} />)}</datalist>
           </Field>
+          <Field label="학년" htmlFor="s-grade">
+            <Select id="s-grade" value={form.grade ?? ''} onChange={(e) => setForm({ ...form, grade: (e.target.value || null) as Grade | null })}><option value="">선택 안 함</option>{GRADE_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}</Select>
+          </Field>
           <Field label="역량 수준" htmlFor="s-skill">
             <Select id="s-skill" value={form.skill_level} onChange={(e) => setForm({ ...form, skill_level: e.target.value as SkillLevel })}>{SKILL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label} — {o.desc}</option>)}</Select>
           </Field>
@@ -81,20 +90,21 @@ export default function Settings() {
       </Card>
 
       <Card>
-        <SectionTitle title="관심 직무" sub="추천 결과에 반영돼요 (1개 이상)" />
-        <div className="flex flex-wrap gap-2">{catalog.jobRoles.map((r) => <Chip key={r.id} selected={roles.includes(r.id)} onClick={() => setRoles((xs) => (xs.includes(r.id) ? xs.filter((x) => x !== r.id) : [...xs, r.id]))}>{r.name}</Chip>)}</div>
+        <SectionTitle title="희망 직무" sub="대표 희망 직무 1개가 추천 우선순위 기준이 되고, 관심 직무는 보조로 반영돼요" />
+        <Field label="대표 희망 직무 (1개)" htmlFor="s-primary">
+          <Select id="s-primary" value={form.primary_job_role_id ?? ''} onChange={(e) => setForm({ ...form, primary_job_role_id: e.target.value || null })}>
+            <option value="" disabled>선택하세요</option>
+            {catalog.jobRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </Select>
+        </Field>
+        <p className="mt-4 mb-2 text-sm font-semibold text-slate-700">함께 관심 있는 직무 (선택)</p>
+        <div className="flex flex-wrap gap-2">{catalog.jobRoles.filter((r) => r.id !== form.primary_job_role_id).map((r) => <Chip key={r.id} selected={roles.includes(r.id)} onClick={() => setRoles((xs) => (xs.includes(r.id) ? xs.filter((x) => x !== r.id) : [...xs, r.id]))}>{r.name}</Chip>)}</div>
       </Card>
 
       <Card>
-        <SectionTitle title="공부 시간·요일" sub="새로 만드는 계획과 재배분에 적용돼요. 기존 계획은 계획 상세에서 ‘재계산’하세요." />
-        <p className="mb-2 text-sm font-semibold text-slate-700">하루 총 공부 가능 시간</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {DAILY_OPTIONS.map((m) => <Chip key={m} selected={form.daily_study_minutes === m} onClick={() => setForm({ ...form, daily_study_minutes: m })}>{m < 60 ? `${m}분` : `${m / 60}시간`}</Chip>)}
-          <Input type="number" min={15} max={960} step={5} value={form.daily_study_minutes} onChange={(e) => setForm({ ...form, daily_study_minutes: Number(e.target.value) })} className="!w-24" aria-label="하루 공부 시간(분)" />
-          <span className="text-sm text-slate-500">분</span>
-        </div>
-        <p className="mt-4 mb-2 text-sm font-semibold text-slate-700">공부 가능 요일</p>
-        <div className="flex gap-1.5">{WEEKDAY_LABELS.map((l, i) => <Chip key={l} selected={form.study_weekdays.includes(i as Weekday)} onClick={() => setForm({ ...form, study_weekdays: form.study_weekdays.includes(i as Weekday) ? form.study_weekdays.filter((x) => x !== i) : ([...form.study_weekdays, i as Weekday].sort() as Weekday[]) })}>{l}</Chip>)}</div>
+        <SectionTitle title="요일별 학습 가능 시간" sub="새로 만드는 계획과 재배분에 적용돼요. 기존 계획은 계획 상세에서 ‘재계산’하세요." />
+        <WeekdayMinutesEditor value={form.weekday_minutes ?? [0, 0, 0, 0, 0, 0, 0]} onChange={(v) => setForm({ ...form, weekday_minutes: v })} />
+        {wmError && <p className="mt-2 text-xs font-medium text-rose-600">{wmError}</p>}
         <p className="mt-3 text-xs text-slate-500">특정 날짜 휴식일은 캘린더에서 지정할 수 있어요. 현재 휴식일 {form.rest_dates.length}일.</p>
         <div className="mt-3 border-t border-slate-100 pt-2">
           <Toggle checked={form.auto_reschedule} onChange={(v) => setForm({ ...form, auto_reschedule: v })} label="미완료 학습 자동 재조정" description="앱을 열 때 지난 미완료 학습을 남은 일정에 자동으로 재배분하고 알림으로 알려 드려요." />
@@ -107,10 +117,12 @@ export default function Settings() {
         <Toggle checked={ns.inApp} onChange={(v) => setNs({ inApp: v })} label="앱 내 알림 센터" description="아래 알림을 알림 센터에 기록해요" />
         <div className="flex items-center justify-between gap-3 py-2">
           <label htmlFor="s-time" className="text-sm font-medium text-slate-800">학습 시작 알림 시각</label>
-          <Input id="s-time" type="time" value={ns.studyStartTime} onChange={(e) => setNs({ studyStartTime: e.target.value || '19:00' })} className="!w-32" />
+          <Input id="s-time" type="time" min="08:00" max="22:00" step={600} value={ns.studyStartTime} onChange={(e) => setNs({ studyStartTime: e.target.value || '19:00' })} className="!w-32" />
         </div>
+        {timeError && <p className="text-xs font-medium text-rose-600">{timeError}</p>}
+        <p className="text-xs text-slate-500">알림 시각은 08:00~22:00 사이에서 고를 수 있어요. 일일 학습·미완료 알림은 각각 하루 최대 1회예요.</p>
         <Toggle checked={ns.overdue} onChange={(v) => setNs({ overdue: v })} label="미완료 학습 알림" />
-        <Toggle checked={ns.examReminders} onChange={(v) => setNs({ examReminders: v })} label="시험 D-7 · D-1 알림" />
+        <Toggle checked={ns.examReminders} onChange={(v) => setNs({ examReminders: v })} label="시험·접수 일정 알림" description="시험 D-7·D-3·D-1, 원서 접수 시작 D-3·D-1·당일 (확인된 접수 일정만)" />
         <Toggle checked={ns.scheduleChange} onChange={(v) => setNs({ scheduleChange: v })} label="학습 일정 변경 알림" />
         <div className="mt-2 border-t border-slate-100 pt-2">
           <Toggle checked={ns.browser && perm === 'granted'} onChange={enableBrowser} label="브라우저 알림" description={perm === 'unsupported' ? '이 브라우저는 알림을 지원하지 않아요' : perm === 'denied' ? '권한이 거부됨 — 브라우저 사이트 설정에서 허용하세요' : '앱이 열려 있을 때 기기 알림으로도 표시해요'} />
@@ -134,6 +146,7 @@ export default function Settings() {
 
       <Card>
         <SectionTitle title="계정" sub={session?.mode === 'demo' ? '데모 모드: 데이터는 이 브라우저에만 저장돼요' : session?.email ?? undefined} />
+        <p className="mb-3 text-xs text-slate-500">문의나 오류 제보는 <Link to="/support" className="font-semibold text-brand-600">문의·오류 제보</Link>에서 보낼 수 있어요. 회원 탈퇴 시 보관 정책: 계정·프로필·학습 기록·문의를 즉시 영구 삭제합니다(별도 보관 기간 없음).</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={async () => { await signOut(); navigate('/') }}><LogOut className="size-4" /> {session?.mode === 'demo' ? '데모 종료' : '로그아웃'}</Button>
           {session?.mode === 'demo' && <Button variant="outline" onClick={() => void resetDemo()}><RotateCcw className="size-4" /> 데모 데이터 초기화</Button>}

@@ -23,7 +23,8 @@ export function progressOf(tasks: StudyTask[]): Progress {
     totalMinutes,
     doneCount: done.length,
     totalCount: rel.length,
-    percent: totalMinutes === 0 ? 0 : Math.round((doneMinutes / totalMinutes) * 1000) / 10,
+    // REQ-PRG-002: 진도율 = 완료 항목 수 ÷ 전체 항목 수 × 100 (요구사항 정의서 기준)
+    percent: rel.length === 0 ? 0 : Math.round((done.length / rel.length) * 1000) / 10,
   }
 }
 
@@ -135,6 +136,62 @@ export function monthlySeries(tasks: StudyTask[], today: ISODate, months = 6): M
     out.push({ month: ms.slice(0, 7), label: `${Number(ms.slice(5, 7))}월`, actual: pts.reduce((s, p) => s + p.actual, 0) })
   }
   return out
+}
+
+// ───────────────────────── 주간 학습 리포트 (REQ-PRG-005) ─────────────────────────
+
+export const TIME_BUCKETS = [
+  { key: 'dawn', label: '새벽 (0~6시)', from: 0, to: 6 },
+  { key: 'morning', label: '오전 (6~12시)', from: 6, to: 12 },
+  { key: 'afternoon', label: '오후 (12~18시)', from: 12, to: 18 },
+  { key: 'evening', label: '저녁 (18~24시)', from: 18, to: 24 },
+] as const
+
+const kstHour = (iso: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).format(new Date(iso))) % 24
+
+export interface WeeklyReport {
+  weekStart: ISODate
+  weekEnd: ISODate
+  byWeekday: Array<{ weekday: number; label: string; minutes: number; completed: number }> // 월~일
+  byTime: Array<{ key: string; label: string; completed: number; minutes: number }>
+  bestWeekday: { label: string; minutes: number } | null
+  bestTime: { label: string; completed: number } | null
+  achievement: number | null // 이 주 계획 달성률
+  avgAchievement4w: number | null // 최근 4주 평균 계획 달성률
+  totalMinutes: number
+}
+
+/** 실제 완료 시각(KST) 기준으로 요일별·시간대별 학습 집중도와 주간 계획 달성률을 계산 */
+export function weeklyReport(tasks: StudyTask[], weekStart: ISODate, today: ISODate): WeeklyReport {
+  const weekEnd = addDays(weekStart, 6)
+  const labels = ['일', '월', '화', '수', '목', '금', '토']
+  const done = tasks.filter((t) => {
+    const d = completionDate(t)
+    return d !== null && d >= weekStart && d <= weekEnd
+  })
+  const byWeekday = [1, 2, 3, 4, 5, 6, 0].map((wd) => {
+    const ts = done.filter((t) => new Date(`${completionDate(t)}T00:00:00Z`).getUTCDay() === wd)
+    return { weekday: wd, label: labels[wd], minutes: ts.reduce((s, t) => s + actualMinutes(t), 0), completed: ts.length }
+  })
+  const byTime = TIME_BUCKETS.map((b) => {
+    const ts = done.filter((t) => { const h = kstHour(t.completed_at!); return h >= b.from && h < b.to })
+    return { key: b.key, label: b.label, completed: ts.length, minutes: ts.reduce((s, t) => s + actualMinutes(t), 0) }
+  })
+  const bw = [...byWeekday].sort((a, b) => b.minutes - a.minutes)[0]
+  const bt = [...byTime].sort((a, b) => b.completed - a.completed)[0]
+  const end = weekEnd < today ? weekEnd : today
+  const achievement = weekStart <= today ? achievementRate(tasks, weekStart, end) : null
+  const rates = [0, 1, 2, 3]
+    .map((i) => { const ws = addDays(weekStart, -7 * i); const we = addDays(ws, 6); return ws <= today ? achievementRate(tasks, ws, we < today ? we : today) : null })
+    .filter((r): r is number => r !== null)
+  return {
+    weekStart, weekEnd, byWeekday, byTime,
+    bestWeekday: bw && bw.minutes > 0 ? { label: bw.label, minutes: bw.minutes } : null,
+    bestTime: bt && bt.completed > 0 ? { label: bt.label, completed: bt.completed } : null,
+    achievement,
+    avgAchievement4w: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null,
+    totalMinutes: byWeekday.reduce((s, d) => s + d.minutes, 0),
+  }
 }
 
 export function totalActualMinutes(tasks: StudyTask[]): number {

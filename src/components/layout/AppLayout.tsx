@@ -1,4 +1,4 @@
-import { BarChart3, Bell, BookOpenCheck, Briefcase, CalendarDays, Home, LogOut, Map, Settings, ShieldCheck, Sparkles, User, Wand2 } from 'lucide-react'
+import { BarChart3, Bell, BookOpenCheck, Briefcase, CalendarDays, Home, ListTodo, LogOut, Map, MessageSquareWarning, Settings, ShieldCheck, Sparkles, User, Wand2 } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { cn } from '../../lib/cn'
@@ -19,11 +19,13 @@ const SIDE = [
   { to: '/recommend', label: '자격증 추천', icon: Sparkles },
   { to: '/roadmap', label: '내 로드맵', icon: Map },
   { to: '/study', label: '오늘의 학습', icon: BookOpenCheck },
+  { to: '/tasks', label: '미완료·학습 이력', icon: ListTodo },
   { to: '/reschedule', label: '일정 재조정', icon: Wand2 },
   { to: '/calendar', label: '학습 캘린더', icon: CalendarDays },
   { to: '/stats', label: '학습 통계', icon: BarChart3 },
   { to: '/info', label: '자격증·채용 정보', icon: Briefcase },
   { to: '/notifications', label: '알림', icon: Bell },
+  { to: '/support', label: '문의·오류 제보', icon: MessageSquareWarning },
   { to: '/settings', label: '설정', icon: Settings },
 ]
 

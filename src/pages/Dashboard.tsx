@@ -41,7 +41,10 @@ export default function Dashboard() {
       {overdue.length > 0 && (
         <Alert tone="rose" icon={<AlertTriangle className="mt-0.5 size-4 shrink-0" />} title={`완료하지 못한 학습 ${overdue.length}건 (${formatMinutes(overdueMin)})`}>
           <p>남은 일정의 여유 시간에 자동으로 다시 배정할 수 있어요.</p>
-          <ButtonLink to="/reschedule" variant="danger" className="mt-2 !h-9"><Wand2 className="size-4" /> 자동 재조정하기</ButtonLink>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <ButtonLink to="/reschedule" variant="danger" className="!h-9"><Wand2 className="size-4" /> 자동 재조정하기</ButtonLink>
+            <ButtonLink to="/tasks" variant="outline" className="!h-9">미완료 목록 보기</ButtonLink>
+          </div>
         </Alert>
       )}
 
@@ -113,6 +116,25 @@ export default function Dashboard() {
               </ul>
             )}
           </section>
+
+          {data.plans.some((p) => p.status === 'paused' || p.status === 'completed') && (
+            <section>
+              <SectionTitle title="일시 중지·완료한 목표" />
+              <ul className="space-y-2">
+                {data.plans.filter((p) => p.status === 'paused' || p.status === 'completed').map((p) => {
+                  const c = certById.get(ucById.get(p.user_certification_id)?.certification_id ?? '')
+                  return (
+                    <li key={p.id}>
+                      <Link to={`/plan/${p.id}`} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200 hover:ring-brand-300">
+                        <span className="font-medium text-slate-800">{c?.name}</span>
+                        <span className={`text-xs font-semibold ${p.status === 'paused' ? 'text-amber-700' : 'text-emerald-700'}`}>{p.status === 'paused' ? '일시 중지 · 재개하기' : `목표 완료 ${p.completion_percent ?? 100}%`}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
 
           <section>
             <SectionTitle title="다가오는 시험 일정" />

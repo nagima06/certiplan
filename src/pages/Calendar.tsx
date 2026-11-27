@@ -4,6 +4,7 @@ import { TaskItem } from '../components/TaskItem'
 import { Alert, Button, Card, Chip, PageHeader, SectionTitle } from '../components/ui'
 import { isStudyDay } from '../domain/capacity'
 import { computeReschedule } from '../domain/reschedule'
+import { profileDailyCap, weekdayMinutesOf } from '../domain/profile'
 import type { StudyTask } from '../domain/types'
 import { addDays, addMonths, dateRange, endOfMonth, formatKoreanDate, formatMinutes, startOfMonth, startOfWeek, WEEKDAY_LABELS } from '../lib/date'
 import { cn } from '../lib/cn'
@@ -39,7 +40,8 @@ export default function CalendarPage() {
     return m
   }, [data.userCerts, certById])
 
-  const rule = { weekdays: profile.study_weekdays, restDates: profile.rest_dates }
+  const wm = weekdayMinutesOf(profile)
+  const rule = { weekdays: profile.study_weekdays.filter((d) => (wm.at(d) ?? 0) > 0), restDates: profile.rest_dates }
   const sel = (byDate.get(selected) ?? []).filter((t) => t.status !== 'skipped')
   const selIsRest = profile.rest_dates.includes(selected)
   const title = view === 'month' ? `${cursor.slice(0, 4)}년 ${Number(cursor.slice(5, 7))}월` : `${formatKoreanDate(days[0], false)} 주`
@@ -50,7 +52,7 @@ export default function CalendarPage() {
     const restDates = selIsRest ? profile.rest_dates.filter((d) => d !== selected) : [...profile.rest_dates, selected].sort()
     const pending = sel.filter((t) => t.status === 'pending')
     if (!selIsRest && pending.length > 0) {
-      const result = computeReschedule({ today, includeToday: selected === today, plans: data.plans, tasks: data.tasks, globalDailyMinutes: profile.daily_study_minutes, restDates, taskIds: pending.map((t) => t.id), nowIso: new Date().toISOString() })
+      const result = computeReschedule({ today, includeToday: selected === today, plans: data.plans, tasks: data.tasks, globalDailyMinutes: profileDailyCap(profile), restDates, taskIds: pending.map((t) => t.id), nowIso: new Date().toISOString() })
       if (result.unplacedMinutes > 0) {
         setWarn(`이 날의 학습 중 ${formatMinutes(result.unplacedMinutes)}을 옮길 자리가 없어 휴식일로 지정하지 않았어요. 하루 공부 시간을 늘리거나 시험일을 조정해 주세요.`)
         setBusy(false)

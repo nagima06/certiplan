@@ -5,6 +5,8 @@ import type { Catalog, Certification, SkillLevel } from './types'
 
 export interface RecommendInput {
   jobRoleIds: string[]
+  /** REQ-JOB-002: 대표 희망 직무 1개. 있으면 이 직무의 연관도를 그대로, 다른 관심 직무는 85%만 반영 */
+  primaryJobRoleId?: string | null
   major: string
   skillLevel: SkillLevel
   heldCertIds: string[] // 취득 완료한 자격증
@@ -58,19 +60,23 @@ export function recommendCertifications(input: RecommendInput, catalog: Catalog)
     const reasons: string[] = []
 
     // 1) 직무 연관성
+    const roleIds = input.primaryJobRoleId && !input.jobRoleIds.includes(input.primaryJobRoleId) ? [input.primaryJobRoleId, ...input.jobRoleIds] : input.jobRoleIds
     const relevances = catalog.certJobRoles.filter(
-      (m) => m.certification_id === cert.id && input.jobRoleIds.includes(m.job_role_id),
+      (m) => m.certification_id === cert.id && roleIds.includes(m.job_role_id),
     )
-    if (input.jobRoleIds.length > 0 && relevances.length === 0) continue // 선택 직무와 무관하면 제외
-    const sortedRel = [...relevances].sort((a, b) => b.relevance_score - a.relevance_score)
-    const maxRel = sortedRel[0]?.relevance_score ?? 40
+    if (roleIds.length > 0 && relevances.length === 0) continue // 선택 직무와 무관하면 제외
+    const weight = (r: { job_role_id: string; relevance_score: number }) =>
+      input.primaryJobRoleId && r.job_role_id !== input.primaryJobRoleId ? Math.round(r.relevance_score * 0.85) : r.relevance_score
+    const sortedRel = [...relevances].sort((a, b) => weight(b) - weight(a))
+    const maxRel = sortedRel[0] ? weight(sortedRel[0]) : 40
     let jobRelevance = Math.round(maxRel * 0.45)
     if (sortedRel.length >= 2) jobRelevance += Math.min(5, (sortedRel.length - 1) * 3)
     jobRelevance = Math.min(SCORE_LIMITS.jobRelevance, jobRelevance)
     if (sortedRel.length > 0) {
       const names = sortedRel.map((r) => roleNames.get(r.job_role_id) ?? r.job_role_id)
+      const isPrimary = input.primaryJobRoleId === sortedRel[0].job_role_id
       reasons.push(
-        `관심 직무 '${names[0]}'와 연관성이 ${maxRel >= 85 ? '매우 높습니다' : maxRel >= 65 ? '높습니다' : '있습니다'} (연관도 ${maxRel}/100)` +
+        `${isPrimary ? '대표 희망 직무' : '관심 직무'} '${names[0]}'와 연관성이 ${maxRel >= 85 ? '매우 높습니다' : maxRel >= 65 ? '높습니다' : '있습니다'} (연관도 ${sortedRel[0].relevance_score}/100)` +
           (names.length > 1 ? `. ${names.slice(1).join(', ')} 직무에도 활용됩니다.` : '.'),
       )
     }

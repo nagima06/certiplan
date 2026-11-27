@@ -5,6 +5,8 @@
 // - verified_at 은 관리자가 공식 홈페이지에서 확인한 날짜를 입력할 때까지 null 로 둔다.
 import type {
   Catalog,
+  Company,
+  CompanyJobRole,
   Certification,
   CertificationJobRole,
   CertificationRelation,
@@ -26,7 +28,7 @@ export const JOB_ROLES: JobRole[] = [
   { id: 'public_it', name: 'IT 분야 공기업 취업 준비', description: '공기업·공공기관 전산직 채용을 준비합니다.', required_skills: ['전공 지식(전산)', '국가기술자격', 'NCS 직업기초능력', '사무 자동화', '데이터베이스'], sort_order: 10 },
 ]
 
-type CertSeed = Omit<Certification, 'is_active' | 'verified_at' | 'hours_is_estimate'> & {
+type CertSeed = Omit<Certification, 'is_active' | 'verified_at' | 'hours_is_estimate' | 'source_name' | 'collection_method' | 'verification_status'> & {
   topics: Array<[title: string, hours: number, description?: string]>
   roles: Record<string, number>
 }
@@ -214,6 +216,10 @@ export const CERTIFICATIONS: Certification[] = CERT_SEEDS.map(({ topics: _t, rol
   hours_is_estimate: true,
   verified_at: null,
   is_active: true,
+  // REQ-DAT-005: 팀 조사 데이터. 공식 홈페이지 확인 전까지 '미확인'
+  source_name: '팀 내부 조사 (공식 홈페이지 확인 필요)',
+  collection_method: 'seed' as const,
+  verification_status: 'unverified' as const,
 }))
 
 export const CERT_JOB_ROLES: CertificationJobRole[] = CERT_SEEDS.flatMap((c) =>
@@ -233,12 +239,37 @@ export const CERT_TOPICS: CertificationTopic[] = CERT_SEEDS.flatMap((c) =>
 
 // 채용 정보 — 실시간 수집 API 미연동 상태이므로 모든 항목은 '샘플(가상 기업)' 데이터다.
 export const SAMPLE_JOB_POSTINGS: JobPosting[] = [
-  { id: '00000000-0000-4000-8000-000000000101', company: '(샘플) 가나핀테크', title: '데이터 분석가 (신입)', job_role_id: 'data_analyst', requirements: ['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험'], related_certification_ids: ['sqld', 'adsp'], url: null, deadline: null, source: 'sample', verified_at: null },
-  { id: '00000000-0000-4000-8000-000000000102', company: '(샘플) 다라클라우드', title: '클라우드 인프라 엔지니어', job_role_id: 'cloud_engineer', requirements: ['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성'], related_certification_ids: ['linux2', 'network2'], url: null, deadline: null, source: 'sample', verified_at: null },
-  { id: '00000000-0000-4000-8000-000000000103', company: '(샘플) 마바소프트', title: '백엔드 개발자 (주니어)', job_role_id: 'software_dev', requirements: ['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업'], related_certification_ids: ['info_engineer', 'sqld'], url: null, deadline: null, source: 'sample', verified_at: null },
-  { id: '00000000-0000-4000-8000-000000000104', company: '(샘플) 사아시큐리티', title: '보안 관제 요원', job_role_id: 'security', requirements: ['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해', '교대 근무 가능'], related_certification_ids: ['info_security', 'network2', 'linux2'], url: null, deadline: null, source: 'sample', verified_at: null },
-  { id: '00000000-0000-4000-8000-000000000105', company: '(샘플) 자차공사', title: '전산직 신입사원', job_role_id: 'public_it', requirements: ['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격'], related_certification_ids: ['info_engineer', 'computer1'], url: null, deadline: null, source: 'sample', verified_at: null },
-  { id: '00000000-0000-4000-8000-000000000106', company: '(샘플) 카타데이터랩', title: '데이터 엔지니어', job_role_id: 'data_engineer', requirements: ['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초'], related_certification_ids: ['sqld', 'sqlp', 'bigdata', 'linux2'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000101', company_id: '00000000-0000-4000-8000-000000000201', company: '(샘플) 가나핀테크', title: '데이터 분석가 (신입)', job_role_id: 'data_analyst', requirements: ['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험'], related_certification_ids: ['sqld', 'adsp'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000102', company_id: '00000000-0000-4000-8000-000000000202', company: '(샘플) 다라클라우드', title: '클라우드 인프라 엔지니어', job_role_id: 'cloud_engineer', requirements: ['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성'], related_certification_ids: ['linux2', 'network2'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000103', company_id: '00000000-0000-4000-8000-000000000203', company: '(샘플) 마바소프트', title: '백엔드 개발자 (주니어)', job_role_id: 'software_dev', requirements: ['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업'], related_certification_ids: ['info_engineer', 'sqld'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000104', company_id: '00000000-0000-4000-8000-000000000204', company: '(샘플) 사아시큐리티', title: '보안 관제 요원', job_role_id: 'security', requirements: ['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해', '교대 근무 가능'], related_certification_ids: ['info_security', 'network2', 'linux2'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000105', company_id: '00000000-0000-4000-8000-000000000205', company: '(샘플) 자차공사', title: '전산직 신입사원', job_role_id: 'public_it', requirements: ['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격'], related_certification_ids: ['info_engineer', 'computer1'], url: null, deadline: null, source: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000106', company_id: '00000000-0000-4000-8000-000000000206', company: '(샘플) 카타데이터랩', title: '데이터 엔지니어', job_role_id: 'data_engineer', requirements: ['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초'], related_certification_ids: ['sqld', 'sqlp', 'bigdata', 'linux2'], url: null, deadline: null, source: 'sample', verified_at: null },
+]
+
+
+// REQ-JOB-004: 기업 정보 — 실제 기업 정보가 아닌 가상 '샘플' 기업 (verification_status = 'sample')
+export const SAMPLE_COMPANIES: Company[] = [
+  { id: '00000000-0000-4000-8000-000000000201', name: '(샘플) 가나핀테크', industry: '핀테크', description: '결제·자산관리 서비스를 운영하는 가상 핀테크 기업', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000202', name: '(샘플) 다라클라우드', industry: '클라우드 서비스', description: '기업용 클라우드 인프라를 제공하는 가상 기업', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000203', name: '(샘플) 마바소프트', industry: '소프트웨어', description: 'B2B 소프트웨어를 개발하는 가상 기업', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000204', name: '(샘플) 사아시큐리티', industry: '정보보안', description: '보안 관제·컨설팅을 제공하는 가상 기업', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000205', name: '(샘플) 자차공사', industry: '공공기관', description: '전산직을 채용하는 가상 공공기관', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+  { id: '00000000-0000-4000-8000-000000000206', name: '(샘플) 카타데이터랩', industry: '데이터 플랫폼', description: '데이터 플랫폼을 구축하는 가상 기업', homepage_url: null, source_name: '팀 작성 샘플 (실제 기업 아님)', source_url: null, verification_status: 'sample', verified_at: null },
+]
+
+export const SAMPLE_COMPANY_JOB_ROLES: CompanyJobRole[] = [
+  { company_id: '00000000-0000-4000-8000-000000000201', job_role_id: 'data_analyst', required_skills: ['SQL 활용 능력', 'Python 또는 R', '통계 기초', '대시보드 작성 경험'] },
+  { company_id: '00000000-0000-4000-8000-000000000201', job_role_id: 'data_engineer', required_skills: ['SQL·데이터 모델링', 'ETL 파이프라인'] },
+  { company_id: '00000000-0000-4000-8000-000000000202', job_role_id: 'cloud_engineer', required_skills: ['Linux 서버 운영', '컨테이너 기초', '네트워크 이해', '스크립트 작성'] },
+  { company_id: '00000000-0000-4000-8000-000000000202', job_role_id: 'system_engineer', required_skills: ['Linux 서버 운영', '모니터링'] },
+  { company_id: '00000000-0000-4000-8000-000000000203', job_role_id: 'software_dev', required_skills: ['Java 또는 Python', 'RDBMS·SQL', 'REST API 설계', 'Git 협업'] },
+  { company_id: '00000000-0000-4000-8000-000000000204', job_role_id: 'security', required_skills: ['네트워크·시스템 보안 지식', '로그 분석', '보안 장비 이해'] },
+  { company_id: '00000000-0000-4000-8000-000000000204', job_role_id: 'network_engineer', required_skills: ['TCP/IP', '보안 장비 이해'] },
+  { company_id: '00000000-0000-4000-8000-000000000205', job_role_id: 'public_it', required_skills: ['전산 전공 지식', 'NCS 직업기초능력', '정보처리기사 등 관련 자격'] },
+  { company_id: '00000000-0000-4000-8000-000000000205', job_role_id: 'is_manager', required_skills: ['정보시스템 운영', '데이터베이스 관리'] },
+  { company_id: '00000000-0000-4000-8000-000000000206', job_role_id: 'data_engineer', required_skills: ['SQL·데이터 모델링', 'ETL 파이프라인', 'Linux', '분산 처리 기초'] },
+  { company_id: '00000000-0000-4000-8000-000000000206', job_role_id: 'data_analyst', required_skills: ['SQL', '데이터 시각화'] },
 ]
 
 export const SEED_CATALOG: Catalog = {
@@ -248,4 +279,8 @@ export const SEED_CATALOG: Catalog = {
   relations: CERT_RELATIONS,
   topics: CERT_TOPICS,
   jobPostings: SAMPLE_JOB_POSTINGS,
+  companies: SAMPLE_COMPANIES,
+  companyJobRoles: SAMPLE_COMPANY_JOB_ROLES,
+  // REQ-NTF-005: 원서 접수 일정은 검증된 정보만 등록한다. 확인된 일정이 없으므로 비워 둔다 (관리자가 입력).
+  examSchedules: [],
 }

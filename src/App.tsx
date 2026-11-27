@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { ErrorState, Spinner } from './components/ui'
+import { TermsGate } from './components/Terms'
 import { useApp } from './store/AppStore'
 import Landing from './pages/Landing'
 import AuthCallback from './pages/AuthCallback'
@@ -24,6 +25,8 @@ const Settings = lazy(() => import('./pages/Settings'))
 const MyPage = lazy(() => import('./pages/MyPage'))
 const Admin = lazy(() => import('./pages/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const Tasks = lazy(() => import('./pages/Tasks'))
+const Support = lazy(() => import('./pages/Support'))
 
 function FullScreen({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh items-center justify-center p-6"><div className="w-full max-w-md">{children}</div></div>
@@ -43,6 +46,8 @@ function RequireUser({ children, allowNotOnboarded }: { children: ReactNode; all
     )
   if (!session) return <Navigate to="/" replace state={{ from: loc.pathname }} />
   if (!allowNotOnboarded && !data.profile?.onboarded) return <Navigate to="/onboarding" replace />
+  // REQ-USR-003: 약관 도입 이전 가입자는 1회 재동의 후 이용
+  if (!allowNotOnboarded && data.profile?.onboarded && !data.profile.terms_agreed_at) return <TermsGate />
   return <>{children}</>
 }
 
@@ -69,6 +74,8 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/me" element={<MyPage />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/support" element={<Support />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>

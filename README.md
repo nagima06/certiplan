@@ -1,5 +1,7 @@
 # CertiPlan (서티플랜)
 
+> **현재 상태와 요구사항 추적표**: [PROJECT_STATUS.md](PROJECT_STATUS.md) · [docs/REQUIREMENTS_TRACE.md](docs/REQUIREMENTS_TRACE.md) (요구사항 ID: `REQ-USR/JOB/REC/PLN/PRG/NTF/DAT/EXT/QLT-번호`, 코드 주석에도 표기)
+
 **ICT 직무 맞춤형 자격증 추천 및 개인별 학습 일정 자동 관리 PWA**
 
 > 나에게 필요한 자격증부터, 합격까지의 공부 계획까지.
@@ -37,12 +39,17 @@ npm run dev
 | `npm run check:supabase` | 실제 Supabase 연결 진단 (anon 키만 사용) |
 | `npm run test:supabase` | 실제 Supabase 대상 사용자별 저장·재로그인 유지·RLS 통합 테스트 |
 | `npm run build:preview` | 데모 전용 미리보기(Artifact) 빌드 |
+| `npm run perf:supabase` | 실제 Supabase 주요 조회 응답 시간 측정 (REQ-QLT-001) |
+| `npm run test:e2e:supabase` | 실제 Supabase + 실제 앱 화면 E2E (테스트 계정 필요) |
+| `python3 scripts/gen_trace.py` | 요구사항 추적표(md·xlsx) 생성 |
 
 ---
 
 ## 2. 사용자 흐름
 
 앱 실행 → (Google 로그인 또는 데모) → **온보딩**(이름·전공·관심 직무·보유 자격·역량·하루 공부 시간/요일) → **자격증 추천**(점수·이유) → **로드맵 생성**(선수 관계 고려 순서) → **시험일 설정·학습 계획 자동 생성** → **일일 학습 체크**(실제 시간 입력) → **미완료 일정 자동 재조정**(변경 전후 비교) → **대시보드·캘린더·통계 확인**
+
+v2(2026-11-27)에서 추가된 화면: `/tasks`(미완료 학습·학습 이력), `/support`(문의·오류 제보), `/info?tab=companies`(직무별 기업 정보), 계획 상세의 일시 중지·재개·목표 완료·목표 재개, 통계의 주간 리포트, 관리자의 직무·기업·접수 일정·문의 관리, 온보딩의 약관 동의·학년·대표 희망 직무·요일별 학습 시간.
 
 | 화면 | 경로 | 주요 기능 |
 |---|---|---|
@@ -132,7 +139,8 @@ npm run dev
 1. https://supabase.com 에서 새 프로젝트 생성 (Region: Northeast Asia (Seoul) 권장)
 2. **SQL Editor**에서 순서대로 실행
    1. `supabase/migrations/20261123000000_init.sql`
-   2. `supabase/seed.sql`
+   2. `supabase/migrations/20261127000000_requirements_v2.sql` (요구사항 v2 — 이미 init 을 실행한 프로젝트는 이것부터)
+   3. `supabase/seed.sql` (여러 번 실행해도 안전, v2 이후 다시 실행)
 3. **Project Settings → API**에서 `Project URL`, `anon public` 키 복사 → 프로젝트 루트에 `.env.local` 생성
 
    ```bash
@@ -219,9 +227,9 @@ scripts/         # 시드 생성, 아이콘 생성, DB 테스트, E2E
 | `tsc -b` 타입 검사 | ✅ 오류 0 |
 | `eslint .` | ✅ 오류·경고 0 |
 | `vite build` | ✅ 성공 |
-| 단위 테스트 (Vitest) | ✅ 35개 통과 — 날짜/KST 경계, 추천(A), 계획 생성(B·H·I), 진도율(C), 재배분(D·I), 재계산(F), 저장 유지(E), 데모 데이터 |
-| DB/RLS 테스트 (로컬 PostgreSQL 16 + Supabase auth shim) | ✅ 13개 통과 — 타 사용자 읽기/수정/삭제/끼워넣기 차단(J), RPC 우회 차단, 권한 상승 차단, 관리자 쓰기, 제약 조건, 원자적 적용, 계정 삭제 cascade |
-| E2E (Playwright, iPhone 13 + 1440px 데스크톱, 프로덕션 빌드·데모 모드) | ✅ 15개 통과 — 시나리오 A~I 흐름, 온보딩→추천→로드맵, 375px 폭 전 화면 가로 스크롤 없음 |
+| 단위 테스트 (Vitest) | ✅ 63개 통과 (v2 신규 28개 포함) — 날짜/KST 경계, 추천(A), 계획 생성(B·H·I), 진도율(C), 재배분(D·I), 재계산(F), 저장 유지(E), 데모 데이터 |
+| DB/RLS 테스트 (로컬 PostgreSQL 16 + Supabase auth shim) | ✅ 23개 통과 (v2 신규 10개: 약관·중복 프로필·기업 권한·접수 일정 검증·계획 상태·학습 시간·문의·푸시 기록) — 타 사용자 읽기/수정/삭제/끼워넣기 차단(J), RPC 우회 차단, 권한 상승 차단, 관리자 쓰기, 제약 조건, 원자적 적용, 계정 삭제 cascade |
+| E2E (Playwright, iPhone 13 + 1440px 데스크톱, 프로덕션 빌드·데모 모드) | ✅ 23개 통과 (v2 신규 8개) — 시나리오 A~I 흐름, 온보딩→추천→로드맵, 375px 폭 전 화면 가로 스크롤 없음 |
 
 > DB 테스트는 Supabase 실제 서버가 아닌 로컬 PostgreSQL에 `tests/db/supabase-shim.sql`(auth.uid(), 역할)을 얹어 실행했습니다. 실제 Supabase 프로젝트에서의 Google 로그인·RLS는 연결 후 확인이 필요합니다.
 

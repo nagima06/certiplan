@@ -17,7 +17,8 @@
     "build:preview": "tsc -b && vite build --mode artifact --base ./ --outDir dist-artifact && node scripts/make-artifact.cjs",
     "check:supabase": "tsx scripts/check-supabase.ts",
     "test:supabase": "tsx scripts/test-supabase-live.ts",
-    "test:e2e:supabase": "node scripts/e2e-supabase.cjs"
+    "test:e2e:supabase": "node scripts/e2e-supabase.cjs",
+    "perf:supabase": "tsx scripts/perf-supabase.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

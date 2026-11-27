@@ -10,7 +10,7 @@ import { cn } from '../lib/cn'
 import { useApp, useDerived } from '../store/AppStore'
 
 export default function Roadmap() {
-  const { data, today, updateUserCerts, removeUserCert, updatePlan } = useApp()
+  const { data, today, updateUserCerts, removeUserCert, archivePlan } = useApp()
   const { certById, planByUc } = useDerived()
   const [acquireTarget, setAcquireTarget] = useState<UserCertification | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<UserCertification | null>(null)
@@ -92,7 +92,7 @@ export default function Roadmap() {
                       )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         {plan ? (
-                          <ButtonLink to={`/plan/${plan.id}`} variant="secondary" className="!h-9">학습 계획 보기</ButtonLink>
+                          <ButtonLink to={`/plan/${plan.id}`} variant="secondary" className="!h-9">학습 계획 보기{plan.status === 'paused' ? ' (일시 중지)' : plan.status === 'completed' ? ' (목표 완료)' : ''}</ButtonLink>
                         ) : (
                           <ButtonLink to={`/plan/new?uc=${u.id}`} className="!h-9"><CalendarPlus className="size-4" /> 학습 계획 만들기</ButtonLink>
                         )}
@@ -128,9 +128,9 @@ export default function Roadmap() {
       <AcquireModal target={acquireTarget} onClose={() => setAcquireTarget(null)} onSave={async (date) => {
         if (!acquireTarget) return
         if (await updateUserCerts([{ ...acquireTarget, status: 'acquired', acquired_at: date }])) {
-          // 진행 중인 계획은 '완료'로 바꿔 오늘의 학습·재배분 대상에서 제외 (기록은 유지)
-          const plan = planByUc.get(acquireTarget.id)
-          if (plan) await updatePlan({ ...plan, status: 'completed' })
+          // 자격증 취득은 '목표 완료'와 다른 상태 — 진행 중·일시 중지 계획은 '보관'으로 바꿔 학습 대상에서 제외 (기록 유지)
+          const plan = data.plans.find((x) => x.user_certification_id === acquireTarget.id && (x.status === 'active' || x.status === 'paused'))
+          if (plan) await archivePlan(plan, '자격증 취득으로 학습 계획을 보관했습니다.')
           setAcquireTarget(null)
         }
       }} today={today} />

@@ -10,7 +10,8 @@ export const NOW = '2026-11-23T00:00:00.000Z'
 export function makePlan(id: string, over: Partial<StudyPlan> = {}): StudyPlan {
   return {
     id, user_id: 'u1', user_certification_id: `uc-${id}`, start_date: '2026-11-23', target_date: '2026-12-28',
-    daily_minutes: 120, study_weekdays: ALL_DAYS, level: 'intermediate', status: 'active', created_at: NOW, ...over,
+    daily_minutes: 120, study_weekdays: ALL_DAYS, level: 'intermediate', status: 'active', created_at: NOW,
+    completed_at: null, completion_percent: null, paused_at: null, ...over,
   }
 }
 

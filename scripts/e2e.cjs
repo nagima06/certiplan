@@ -90,12 +90,19 @@ async function waitForServer() {
       assert(done1 === done2 && done2 >= 2, `완료 수 ${done1} vs ${done2}`)
     })
 
-    await step('실제 공부 시간 입력 저장', async () => {
+    await step('REQ-PRG-007 실제 학습 시간 두 번 기록 → 합산 표시', async () => {
       await m.getByRole('button', { name: '실제 공부 시간 입력' }).last().click() // 오늘 목록의 항목
-      const input = m.getByLabel('실제로 공부한 시간 (분)')
-      await input.fill('47')
-      await m.getByRole('button', { name: '완료로 저장' }).click()
-      await m.getByText('실제 47분').waitFor()
+      const input = m.getByLabel('이번에 공부한 시간 (분)')
+      await input.fill('20')
+      await m.getByRole('button', { name: '시간 추가' }).click()
+      await m.getByText('합계 20분').waitFor()
+      await input.fill('27')
+      await m.getByRole('button', { name: '시간 추가' }).click()
+      await m.getByText('합계 47분').waitFor()
+      await input.fill('721')
+      assert(await m.getByRole('button', { name: '시간 추가' }).isDisabled(), '범위 밖 입력이 허용됨')
+      await m.keyboard.press('Escape')
+      await m.getByText('실제 47분 (2회 합산)').waitFor()
     })
 
     await step('시나리오 D: 미완료 학습 자동 재배분 (변경 전후 비교 후 적용)', async () => {
@@ -165,8 +172,8 @@ async function waitForServer() {
       await m.getByRole('button', { name: /시험일 변경·재계산/ }).click()
       const later = await m.evaluate(() => new Date(Date.now() + 9 * 3600e3 + 70 * 86400e3).toISOString().slice(0, 10))
       await m.getByLabel('새 목표 시험일').fill(later)
-      await m.getByText(/남은 학습량/).waitFor()
-      await m.getByRole('button', { name: '재계산 적용' }).click()
+      await m.getByText(/남은 학습/).first().waitFor()
+      await m.getByRole('button', { name: '변경 확인하고 적용' }).click()
       await m.getByText(/D-70/).first().waitFor()
     })
 
@@ -183,7 +190,8 @@ async function waitForServer() {
 
     await step('캘린더·통계·설정 화면 렌더링', async () => {
       await m.goto(`${BASE}/calendar`)
-      await m.getByText('완료').first().waitFor()
+      await m.getByRole('heading', { name: '학습 캘린더' }).waitFor()
+      await m.getByText('완료', { exact: true }).first().waitFor()
       await m.screenshot({ path: `${SHOTS}/m-09-calendar.png`, fullPage: true })
       await m.goto(`${BASE}/stats`)
       await m.getByText('계획 대비 실제 학습 시간').waitFor()
@@ -194,22 +202,171 @@ async function waitForServer() {
       await m.getByText('미설정').waitFor()
     })
 
-    await step('온보딩 전체 흐름: 데이터 삭제 → 정보 입력 → 추천 → 로드맵', async () => {
+
+    // ───────── 요구사항 v2 시나리오 ─────────
+    const iso = (days) => new Date(Date.now() + 9 * 3600e3 + days * 86400e3).toISOString().slice(0, 10)
+
+    await step('REQ-PRG-006 미완료 학습 목록: 우선순위·중요도 표시, 재조정으로 이동', async () => {
+      await m.goto(`${BASE}/tasks`)
+      await m.getByText(/우선순위/).first().waitFor()
+      await m.getByText('#1', { exact: true }).waitFor()
+      await m.getByText(/중요도 (높음|보통|낮음)/).first().waitFor()
+      await m.getByRole('button', { name: /학습 이력/ }).click()
+      await m.getByText(/완료$/).first().waitFor()
+      await m.screenshot({ path: `${SHOTS}/m-12-tasks.png`, fullPage: true })
+    })
+
+    await step('REQ-PLN-010 학습 계획 일시 중지 → 재개 → 재계산', async () => {
+      await m.goto(`${BASE}/home`)
+      await m.getByRole('link', { name: /SQL 개발자/ }).first().click()
+      await m.waitForURL(/\/plan\//)
+      await m.getByRole('button', { name: /일시 중지/ }).click()
+      await m.getByText(/일시 중지 중/).waitFor()
+      await m.goto(`${BASE}/tasks`)
+      await m.getByText('일시 중지된 계획').first().waitFor()
+      await m.goto(`${BASE}/home`)
+      await m.getByText('일시 중지·완료한 목표').waitFor()
+      await m.getByRole('link', { name: /일시 중지 · 재개하기/ }).click()
+      await m.getByRole('button', { name: /재개하기/ }).click()
+      await m.getByRole('dialog').getByText('변경 전 남은 날').waitFor()
+      await m.screenshot({ path: `${SHOTS}/m-13-resume.png`, fullPage: true })
+      await m.getByRole('button', { name: '재개하고 일정 다시 계산' }).click()
+      await m.getByText('진행 중', { exact: true }).waitFor()
+      await m.getByText('일시 중지', { exact: true }).first().waitFor() // 이력 배지
+      await m.getByText(/후 재개했습니다/).waitFor()
+    })
+
+    await step('REQ-PLN-006 시험일 변경 → 변경 전후 비교 후 적용', async () => {
+      await m.getByRole('button', { name: /시험일 변경·재계산/ }).click()
+      await m.getByLabel(/새 목표 시험일/).fill(iso(90))
+      await m.getByRole('dialog').getByRole('columnheader', { name: '변경 전' }).waitFor()
+      await m.getByRole('dialog').getByRole('columnheader', { name: '변경 후' }).waitFor()
+      await m.getByRole('button', { name: '변경 확인하고 적용' }).click()
+      await m.getByText('D-90').first().waitFor()
+    })
+
+    await step('REQ-PRG-004 목표 완료 → REQ-PRG-008 목표 재개 (완료 기록 유지)', async () => {
+      // ADsP 계획의 대기 학습을 1개만 남기고 완료 처리 (UI 로 수십 개를 체크하는 대신 저장 데이터 준비)
+      await m.evaluate((today) => {
+        const k = 'certiplan.demo.users.v1'
+        const s = JSON.parse(localStorage.getItem(k))
+        const u = s['demo-user']
+        const uc = u.userCerts.find((x) => x.certification_id === 'adsp')
+        const plan = u.plans.find((p) => p.user_certification_id === uc.id && p.status === 'active')
+        const pend = u.tasks.filter((t) => t.plan_id === plan.id && t.status === 'pending')
+        pend.forEach((t, i) => { if (i === 0) { t.scheduled_date = today } else { t.status = 'done'; t.completed_at = new Date().toISOString() } })
+        localStorage.setItem(k, JSON.stringify(s))
+      }, iso(0))
+      await m.goto(`${BASE}/study`)
+      await m.getByRole('checkbox', { name: /완료$/ }).filter({ hasNot: m.locator('[aria-checked="true"]') }).first().waitFor()
+      // ADsP 남은 1개 체크
+      const adspTask = m.locator('li', { hasText: 'ADsP' }).getByRole('checkbox', { checked: false }).first()
+      await adspTask.click()
+      await m.getByText(/ADsP 학습 목표를 완료했어요/).first().waitFor()
+      await m.goto(`${BASE}/home`)
+      await m.getByRole('link', { name: /목표 완료/ }).click()
+      await m.getByText(/학습 목표 완료 🎉/).waitFor()
+      await m.getByRole('button', { name: /목표 다시 진행/ }).click()
+      await m.getByRole('button', { name: /새 복습 계획 만들기/ }).click()
+      await m.getByRole('dialog').getByText(/개 학습 ·/).waitFor()
+      await m.getByRole('button', { name: '다시 진행하기' }).click()
+      await m.getByText('진행 중', { exact: true }).waitFor()
+      await m.getByText('목표 재개').first().waitFor()
+      await m.getByText(/필수 학습 \d+개를 모두 완료/).waitFor() // 이전 완료 이력 유지
+    })
+
+    await step('REQ-JOB-004 관리자 기업 정보 수정 → 기업 정보 조회에 반영', async () => {
+      await m.goto(`${BASE}/admin`)
+      await m.getByRole('button', { name: /^기업 \(/ }).click()
+      await m.locator('li', { hasText: '가나핀테크' }).getByRole('button', { name: /수정/ }).click()
+      await m.getByLabel('업종').fill('핀테크·결제')
+      await m.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+      await m.getByText('기업 정보를 저장했어요.').waitFor()
+      await m.goto(`${BASE}/info?tab=companies`)
+      await m.getByText(/핀테크·결제/).first().waitFor()
+      await m.getByText('샘플 (실제 기업 아님)').first().waitFor()
+      await m.screenshot({ path: `${SHOTS}/m-14-companies.png`, fullPage: true })
+    })
+
+    await step('REQ-QLT-008 문의 등록 → 관리자 처리 → 사용자 상태 확인', async () => {
+      await m.goto(`${BASE}/support`)
+      await m.getByLabel('제목').fill('SQLD 과목 명칭 확인 요청')
+      await m.getByLabel('내용').fill('자격증 상세의 시험 과목 명칭이 최신인지 확인 부탁드립니다.')
+      await m.getByRole('button', { name: '문의 보내기' }).click()
+      await m.getByText('접수됨').first().waitFor()
+      await m.goto(`${BASE}/admin`)
+      await m.getByRole('button', { name: '문의' }).click()
+      await m.locator('li', { hasText: 'SQLD 과목 명칭 확인 요청' }).getByRole('button', { name: '처리 상태 변경' }).click()
+      await m.getByLabel('처리 상태').selectOption('resolved')
+      await m.getByLabel(/답변/).fill('확인 후 최신 명칭으로 수정했습니다.')
+      await m.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+      await m.getByText('문의 상태를 변경했어요.').waitFor()
+      await m.goto(`${BASE}/support`)
+      await m.getByText('처리 완료').first().waitFor()
+      await m.getByText(/확인 후 최신 명칭으로 수정했습니다/).waitFor()
+    })
+
+    await step('REQ-NTF-005 검증된 접수 일정만 D-3 알림 생성 (미확인 일정은 알림 없음)', async () => {
+      await m.goto(`${BASE}/admin`)
+      await m.getByRole('button', { name: /^접수 일정/ }).click()
+      const add = async (round, status) => {
+        await m.getByRole('button', { name: /접수 일정 추가/ }).click()
+        await m.getByLabel('자격증').selectOption('sqld')
+        await m.getByLabel('회차명').fill(round)
+        await m.getByLabel('접수 시작일').fill(iso(3))
+        await m.getByLabel('공식 출처 링크').fill('https://www.dataq.or.kr')
+        await m.getByLabel('검증 상태').selectOption(status)
+        await m.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+        await m.getByText('접수 일정을 저장했어요.').last().waitFor()
+      }
+      await add('E2E 확인 회차', 'verified')
+      await add('E2E 미확인 회차', 'pending_review')
+      await m.goto(`${BASE}/home`)
+      await m.waitForTimeout(800)
+      await m.goto(`${BASE}/notifications`)
+      await m.getByText(/SQLD 원서 접수 D-3/).waitFor()
+      const n = await m.getByText(/원서 접수 D-3/).count()
+      assert(n === 1, `접수 알림 ${n}건 (검증된 1건만 기대)`)
+      const msg = await m.getByText(/E2E 확인 회차 원서 접수가 3일 후/).textContent()
+      assert(/dataq\.or\.kr/.test(msg), `링크 미포함: ${msg}`)
+    })
+
+    await step('REQ-PLN-002 요일별 학습 시간 / REQ-NTF-001 알림 시각 08~22시 검증', async () => {
+      await m.goto(`${BASE}/settings`)
+      await m.getByText('요일별 0~12시간, 30분 단위', { exact: false }).waitFor()
+      await m.getByRole('button', { name: '일요일 30분 늘리기' }).click()
+      await m.getByLabel('학습 시작 알림 시각').fill('23:00')
+      await m.getByText('알림 시각은 08:00~22:00 사이로 설정하세요.').waitFor()
+      assert(await m.getByRole('button', { name: /저장/ }).first().isDisabled(), '잘못된 시각인데 저장 가능')
+      await m.getByLabel('학습 시작 알림 시각').fill('21:00')
+      await m.getByRole('button', { name: /저장/ }).first().click()
+      await m.getByText('저장했어요.').first().waitFor()
+    })
+
+    await step('온보딩 전체 흐름(약관 동의 포함): 데이터 삭제 → 정보 입력 → 추천 → 로드맵', async () => {
       await m.goto(`${BASE}/settings`)
       await m.getByRole('button', { name: /학습 데이터 삭제/ }).click()
       await m.getByLabel(/삭제.*입력/).fill('삭제')
       await m.getByRole('button', { name: '영구 삭제' }).click()
       await m.waitForURL('**/onboarding')
+      // 약관 동의 전 신규 가입 상태를 만들어 가입 절차 전체를 검증 (REQ-USR-003)
+      await m.evaluate(() => { const k = 'certiplan.demo.users.v1'; const s = JSON.parse(localStorage.getItem(k)); s['demo-user'].profile.terms_agreed_at = null; localStorage.setItem(k, JSON.stringify(s)) })
+      await m.reload()
+      await m.getByText('서비스 이용을 위해 약관에 동의해 주세요').waitFor()
+      assert(await m.getByRole('button', { name: /동의하고 계속/ }).isDisabled(), '약관 미동의 상태에서 진행 가능')
+      await m.getByRole('button', { name: '전체 동의' }).click()
+      await m.getByRole('button', { name: /동의하고 계속/ }).click()
       await m.getByLabel('이름 또는 닉네임').fill('김서티')
       await m.getByRole('button', { name: /다음/ }).click()
       await m.getByLabel('전공').fill('통계학과')
+      await m.getByRole('button', { name: '3학년' }).click()
       await m.getByRole('button', { name: /다음/ }).click()
-      await m.getByRole('button', { name: /데이터 분석가/ }).click()
+      await m.getByRole('button', { name: '데이터 분석가을 대표 희망 직무로' }).click()
       await m.getByRole('button', { name: /다음/ }).click()
       await m.getByRole('button', { name: /다음/ }).click() // 보유 자격증 없음
       await m.getByRole('button', { name: /^입문/ }).click()
       await m.getByRole('button', { name: /다음/ }).click()
-      await m.getByRole('button', { name: '2시간' }).click()
+      await m.getByRole('button', { name: '평일 2시간' }).click()
       await m.screenshot({ path: `${SHOTS}/m-11-onboarding.png` })
       await m.getByRole('button', { name: /완료하고 추천 받기/ }).click()
       await m.waitForURL('**/recommend')
@@ -220,6 +377,8 @@ async function waitForServer() {
       await m.goto(`${BASE}/home`)
       await m.getByText('안녕하세요, 김서티님').waitFor()
       await m.getByText('아직 학습 계획이 없어요').waitFor()
+      const terms = await m.evaluate(() => JSON.parse(localStorage.getItem('certiplan.demo.users.v1'))['demo-user'].profile)
+      assert(terms.terms_agreed_at && terms.grade === '3' && terms.primary_job_role_id === 'data_analyst' && terms.weekday_minutes.join() === '0,120,120,120,120,120,0', `프로필 저장값: ${JSON.stringify(terms)}`)
     })
     await mctx.close()
 
@@ -248,7 +407,7 @@ async function waitForServer() {
       await n.getByRole('button', { name: /데모 체험하기/ }).click()
       await n.waitForURL('**/home')
       const bad = []
-      for (const p of ['/home', '/recommend', '/roadmap', '/study', '/reschedule', '/calendar', '/stats', '/info', '/info?tab=jobs', '/certs/sqld', '/settings', '/me', '/notifications', '/admin', '/plan/new']) {
+      for (const p of ['/home', '/recommend', '/roadmap', '/study', '/reschedule', '/calendar', '/stats', '/info', '/info?tab=jobs', '/info?tab=companies', '/certs/sqld', '/settings', '/me', '/notifications', '/admin', '/plan/new', '/tasks', '/tasks?tab=history', '/support']) {
         await n.goto(BASE + p)
         await n.waitForTimeout(350)
         const w = await n.evaluate(() => document.documentElement.scrollWidth)

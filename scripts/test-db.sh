@@ -13,7 +13,7 @@ run "$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" 
 trap 'run "$PGBIN/pg_ctl" -D "$DIR/data" stop -m fast >/dev/null; rm -rf "$DIR"' EXIT
 export DATABASE_URL="postgresql://postgres@localhost/postgres?host=$DIR&port=$PORT"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f tests/db/supabase-shim.sql
-psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261123000000_init.sql
+for f in $(ls supabase/migrations/*.sql | sort); do psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f"; echo "  applied $f"; done
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f supabase/seed.sql
 echo "✔ 마이그레이션 및 시드 적용 완료"
-npx vitest run tests/db
+npx vitest run tests/db --no-file-parallelism

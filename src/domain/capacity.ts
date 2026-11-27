@@ -33,13 +33,26 @@ export function studyDays(from: ISODate, toExclusive: ISODate, rule: StudyCalend
   return dateRange(from, addDays(toExclusive, -1)).filter((d) => isStudyDay(d, rule))
 }
 
+/** 하루 총 공부 가능 시간: 고정 값 또는 날짜별(요일별) 값 — REQ-PLN-002 */
+export type DailyCap = number | ((date: ISODate) => number)
+
+export function capOf(cap: DailyCap, date: ISODate): number {
+  return typeof cap === 'number' ? cap : cap(date)
+}
+
+/** 경고·제안 문구용 대표 값 (기간 중 가장 큰 하루 시간) */
+export function maxCapOver(cap: DailyCap, days: ISODate[]): number {
+  if (typeof cap === 'number') return cap
+  return days.reduce((m, d) => Math.max(m, cap(d)), 0)
+}
+
 export interface DaySlot {
   date: ISODate
   free: number
 }
 
 export interface CapacityContext {
-  globalDailyMinutes: number
+  globalDailyMinutes: DailyCap
   planDailyMinutes: number
   globalUsage: Map<ISODate, number>
   planUsage: Map<ISODate, number>
@@ -52,7 +65,7 @@ export function buildSlots(days: ISODate[], ctx: CapacityContext): DaySlot[] {
       0,
       Math.min(
         ctx.planDailyMinutes - (ctx.planUsage.get(date) ?? 0),
-        ctx.globalDailyMinutes - (ctx.globalUsage.get(date) ?? 0),
+        capOf(ctx.globalDailyMinutes, date) - (ctx.globalUsage.get(date) ?? 0),
       ),
     ),
   }))

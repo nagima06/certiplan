@@ -1,4 +1,5 @@
 import { Pencil, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { AdminCompanies, AdminExamSchedules, AdminInquiries, AdminJobRoles } from './AdminExtra'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, Chip, EmptyState, Field, Input, Modal, PageHeader, Select } from '../components/ui'
 import { useToast } from '../components/ui/Toast'
@@ -14,7 +15,7 @@ const splitList = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolea
 export default function Admin() {
   const { data, catalog, session, deleteCertification, deleteJobPosting } = useApp()
   const toast = useToast()
-  const [tab, setTab] = useState<'certs' | 'jobs' | 'sync'>('certs')
+  const [tab, setTab] = useState<'certs' | 'roles' | 'companies' | 'schedules' | 'inquiries' | 'jobs' | 'sync'>('certs')
   const [editCert, setEditCert] = useState<Certification | 'new' | null>(null)
   const [editJob, setEditJob] = useState<JobPosting | 'new' | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -36,11 +37,15 @@ export default function Admin() {
   return (
     <div>
       <PageHeader title="관리자 · 데이터 관리" sub={session?.mode === 'demo' ? '데모 모드: 변경 사항은 이 브라우저에만 저장돼요' : '변경 사항은 모든 사용자에게 반영돼요 (서버 RLS로 관리자만 쓰기 가능)'} />
-      <div className="mb-4 flex gap-2">
-        <Chip selected={tab === 'certs'} onClick={() => setTab('certs')}>자격증 ({catalog.certifications.length})</Chip>
-        <Chip selected={tab === 'jobs'} onClick={() => setTab('jobs')}>채용 정보 ({catalog.jobPostings.length})</Chip>
-        <Chip selected={tab === 'sync'} onClick={() => setTab('sync')}>외부 데이터 수집</Chip>
+      <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1">
+        {([['certs', `자격증 (${catalog.certifications.length})`], ['roles', `직무 (${catalog.jobRoles.length})`], ['companies', `기업 (${catalog.companies.length})`], ['schedules', `접수 일정 (${catalog.examSchedules.length})`], ['inquiries', '문의'], ['jobs', `채용 정보 (${catalog.jobPostings.length})`], ['sync', '외부 데이터 수집']] as const).map(([k, label]) => (
+          <span key={k} className="shrink-0"><Chip selected={tab === k} onClick={() => setTab(k)}>{label}</Chip></span>
+        ))}
       </div>
+      {tab === 'roles' && <AdminJobRoles />}
+      {tab === 'companies' && <AdminCompanies />}
+      {tab === 'schedules' && <AdminExamSchedules />}
+      {tab === 'inquiries' && <AdminInquiries />}
 
       {tab === 'certs' && (
         <>
@@ -104,7 +109,7 @@ export default function Admin() {
 
 function CertEditor({ cert, onClose }: { cert: Certification | null; onClose: () => void }) {
   const { catalog, saveCertification } = useApp()
-  const [c, setC] = useState<Certification>(cert ?? { id: '', name: '', short_name: '', provider: '', category: 'national_private', description: '', difficulty: 3, estimated_study_hours: 60, hours_is_estimate: true, eligibility: null, exam_subjects: [], exam_schedule_note: null, exam_fee_note: null, official_url: null, verified_at: null, major_keywords: [], recommend_reason: '', is_active: true })
+  const [c, setC] = useState<Certification>(cert ?? { id: '', name: '', short_name: '', provider: '', category: 'national_private', description: '', difficulty: 3, estimated_study_hours: 60, hours_is_estimate: true, eligibility: null, exam_subjects: [], exam_schedule_note: null, exam_fee_note: null, official_url: null, verified_at: null, major_keywords: [], recommend_reason: '', is_active: true, source_name: null, collection_method: 'manual', verification_status: 'unverified' })
   const [subjects, setSubjects] = useState(c.exam_subjects.join(', '))
   const [keywords, setKeywords] = useState(c.major_keywords.join(', '))
   const [topicsText, setTopicsText] = useState(catalog.topics.filter((t) => t.certification_id === c.id).sort((a, b) => a.sequence_order - b.sequence_order).map((t) => `${t.title} | ${t.estimated_minutes}`).join('\n'))
@@ -122,10 +127,11 @@ function CertEditor({ cert, onClose }: { cert: Certification | null; onClose: ()
   if (topicsParsed.some((t) => !t.title || !Number.isFinite(t.minutes) || t.minutes < 5 || t.minutes > 6000)) errors.push('단원은 "제목 | 분(5~6000)" 형식')
   if (Object.values(rel).some((v) => v !== '' && (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 100))) errors.push('직무 연관도는 1~100')
   if (!(c.estimated_study_hours > 0)) errors.push('예상 학습 시간 > 0')
+  if (c.verification_status === 'verified' && !c.verified_at) errors.push('검증됨은 정보 확인 날짜 필요')
 
   async function save() {
     setBusy(true)
-    const final: Certification = { ...c, name: c.name.trim(), exam_subjects: splitList(subjects), major_keywords: splitList(keywords), eligibility: c.eligibility?.trim() || null, exam_schedule_note: c.exam_schedule_note?.trim() || null, exam_fee_note: c.exam_fee_note?.trim() || null, official_url: c.official_url?.trim() || null, verified_at: c.verified_at || null }
+    const final: Certification = { ...c, collection_method: cert ? c.collection_method : 'manual', source_name: c.source_name?.trim() || null, name: c.name.trim(), exam_subjects: splitList(subjects), major_keywords: splitList(keywords), eligibility: c.eligibility?.trim() || null, exam_schedule_note: c.exam_schedule_note?.trim() || null, exam_fee_note: c.exam_fee_note?.trim() || null, official_url: c.official_url?.trim() || null, verified_at: c.verified_at || null }
     const topics: CertificationTopic[] = topicsParsed.map((t, i) => ({ id: `${c.id}-${String(i + 1).padStart(2, '0')}`, certification_id: c.id, title: t.title, description: '', estimated_minutes: Math.round(t.minutes), sequence_order: i + 1 }))
     const roles: CertificationJobRole[] = Object.entries(rel).filter(([, v]) => v !== '').map(([job_role_id, v]) => ({ certification_id: c.id, job_role_id, relevance_score: Number(v) }))
     const ok = await saveCertification(final, topics, roles)
@@ -154,6 +160,12 @@ function CertEditor({ cert, onClose }: { cert: Certification | null; onClose: ()
         {text('exam_schedule_note', '시험 일정', { hint: '비우면 ‘확인 필요’', nullable: true })}
         {text('exam_fee_note', '응시료', { hint: '비우면 ‘확인 필요’', nullable: true })}
         <Field label="정보 확인 날짜" htmlFor="c-ver" hint="공식 홈페이지에서 확인한 날"><div className="flex gap-2"><Input id="c-ver" type="date" value={c.verified_at ?? ''} onChange={(e) => setC({ ...c, verified_at: e.target.value || null })} /><Button variant="outline" onClick={() => setC({ ...c, verified_at: todayKst() })}>오늘</Button></div></Field>
+        {text('source_name', '정보 출처', { hint: 'REQ-DAT-005 예: Q-Net 공식 공고 (비우면 확인 필요)', nullable: true })}
+        <Field label="검증 상태" htmlFor="c-vs" hint="검증됨은 정보 확인 날짜가 있어야 해요">
+          <Select id="c-vs" value={c.verification_status} onChange={(e) => setC({ ...c, verification_status: e.target.value as Certification['verification_status'] })}>
+            <option value="unverified">미검증</option><option value="verified">검증됨</option><option value="needs_update">갱신 필요</option>
+          </Select>
+        </Field>
         <Field label="시험 과목 (쉼표 구분)" htmlFor="c-sub"><Input id="c-sub" value={subjects} onChange={(e) => setSubjects(e.target.value)} /></Field>
         <Field label="전공 키워드 (쉼표 구분)" htmlFor="c-kw" hint="추천 전공 적합도 계산에 사용"><Input id="c-kw" value={keywords} onChange={(e) => setKeywords(e.target.value)} /></Field>
       </div>

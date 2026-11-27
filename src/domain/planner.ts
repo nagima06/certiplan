@@ -7,10 +7,13 @@ import {
   allocateEvenly,
   allocateSequential,
   buildSlots,
+  capOf,
+  maxCapOver,
   studyDays,
   sumMinutes,
   usageByDate,
   type AllocationResult,
+  type DailyCap,
   type DaySlot,
   type Placement,
   type StudyCalendarRule,
@@ -31,7 +34,7 @@ export interface PlanInput {
   startDate: ISODate
   examDate: ISODate
   planDailyMinutes: number // 이 자격증에 쓸 하루 최대 시간
-  globalDailyMinutes: number // 사용자 하루 총 공부 가능 시간
+  globalDailyMinutes: DailyCap // 사용자 하루 총 공부 가능 시간 (요일별 가능, REQ-PLN-002)
   weekdays: Weekday[]
   restDates: ISODate[]
   /** 다른 활성 계획의 기존 작업 (하루 총 시간 계산용) */
@@ -145,13 +148,13 @@ function suggest(
   }
   // 현재 하루 시간으로 몇 일이 더 필요한지 계산
   let examDate: ISODate | null = null
-  const perDay = Math.min(input.planDailyMinutes, input.globalDailyMinutes)
-  if (perDay > 0 && input.weekdays.length > 0) {
+  const perDay = (d: ISODate) => Math.min(input.planDailyMinutes, capOf(input.globalDailyMinutes, d))
+  if (input.planDailyMinutes > 0 && input.weekdays.length > 0) {
     const rule: StudyCalendarRule = { weekdays: input.weekdays, restDates: input.restDates }
-    let capacity = days.reduce((s, d) => s + Math.max(0, Math.min(perDay, input.globalDailyMinutes - (otherUsage.get(d) ?? 0))), 0)
+    let capacity = days.reduce((s, d) => s + Math.max(0, Math.min(perDay(d), capOf(input.globalDailyMinutes, d) - (otherUsage.get(d) ?? 0))), 0)
     let d = input.examDate
     for (let guard = 0; guard < 730 && capacity < required * 1.05; guard++) {
-      if (studyDays(d, addDays(d, 1), rule).length) capacity += perDay
+      if (studyDays(d, addDays(d, 1), rule).length) capacity += perDay(d)
       d = addDays(d, 1)
     }
     examDate = capacity >= required ? addDays(d, 1) : null
@@ -168,7 +171,8 @@ export function generatePlan(input: PlanInput): PlanDraft {
   if (input.planDailyMinutes < 15) errors.push('하루 공부 시간은 15분 이상이어야 합니다.')
 
   const rule: StudyCalendarRule = { weekdays: input.weekdays, restDates: input.restDates }
-  const days = errors.length ? [] : studyDays(input.startDate, input.examDate, rule)
+  // 요일별 학습 시간이 0분인 날은 학습 가능일에서 제외 (REQ-PLN-002)
+  const days = errors.length ? [] : studyDays(input.startDate, input.examDate, rule).filter((d) => capOf(input.globalDailyMinutes, d) > 0)
   if (!errors.length && days.length === 0) errors.push('시작일과 시험일 사이에 공부 가능한 날짜가 없습니다.')
 
   const empty: PlanDraft = {
@@ -203,15 +207,17 @@ export function finalizeDraft(
   const placed = sumMinutes(result.placements)
   const shortage = required - placed
   const feasible = shortage <= 0
-  const sharedDays = slots.filter((s) => s.free < Math.min(input.planDailyMinutes, input.globalDailyMinutes)).length
-  if (sharedDays > 0) warnings.push(`다른 자격증 학습과 겹치는 ${sharedDays}일은 하루 총 공부 시간(${input.globalDailyMinutes}분)을 넘지 않도록 배정량을 줄였습니다.`)
+  const fullCap = (d: ISODate) => Math.min(input.planDailyMinutes, capOf(input.globalDailyMinutes, d))
+  const sharedDays = slots.filter((s) => s.free < fullCap(s.date)).length
+  if (sharedDays > 0) warnings.push(`다른 자격증 학습과 겹치는 ${sharedDays}일은 하루 총 공부 시간(최대 ${maxCapOver(input.globalDailyMinutes, days)}분)을 넘지 않도록 배정량을 줄였습니다.`)
   if (!feasible) {
     warnings.push(`현재 조건으로는 약 ${Math.ceil(shortage / 60)}시간(${shortage}분)이 부족합니다. 시험일을 미루거나 하루 공부 시간을 늘려 주세요.`)
   } else if (finalStart === null && days.length >= 4) {
     warnings.push('일정이 빠듯해 별도의 최종 복습 기간을 확보하지 못했습니다.')
   }
   const daysLeft = days.length ? diffDays(days[0], input.examDate) : 0
-  if (feasible && days.length > 0 && placed / Math.max(1, days.length) > Math.min(input.planDailyMinutes, input.globalDailyMinutes) * 0.9) {
+  const avgCap = days.length ? days.reduce((a, d) => a + fullCap(d), 0) / days.length : 0
+  if (feasible && days.length > 0 && placed / Math.max(1, days.length) > avgCap * 0.9) {
     warnings.push(`${daysLeft}일 동안 거의 매일 최대 시간으로 공부해야 하는 빠듯한 일정입니다.`)
   }
   return {

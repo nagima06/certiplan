@@ -38,7 +38,7 @@ describe.skipIf(!url)('Supabase RLS (시나리오 J)', () => {
   })
 
   it('가입 시 프로필이 자동 생성된다', async () => {
-    const r = await db.query('select id, name, role from public.profiles order by name')
+    const r = await db.query('select id, name, role from public.profiles where id = any($1) order by name', [[A, B]])
     expect(r.rows.map((x) => x.name)).toEqual(['사용자A', '사용자B'])
     expect(r.rows.every((x) => x.role === 'user')).toBe(true)
   })
@@ -157,7 +157,7 @@ describe.skipIf(!url)('Supabase RLS (시나리오 J)', () => {
 
   it('save_profile RPC 는 프로필과 관심 직무를 함께 저장한다', async () => {
     await as(B, async () => {
-      await db.query(`select public.save_profile($1::jsonb, $2::text[])`, [JSON.stringify({ name: 'B수정', major: '통계학', onboarded: true }), ['data_analyst', 'data_engineer']])
+      await db.query(`select public.save_profile($1::jsonb, $2::text[])`, [JSON.stringify({ name: 'B수정', major: '통계학', onboarded: true, terms_agreed: true, terms_version: '2026-11' }), ['data_analyst', 'data_engineer']])
       const p = await db.query('select name, study_weekdays, onboarded from public.profiles')
       expect(p.rows[0]).toEqual({ name: 'B수정', study_weekdays: [1, 2, 3, 4, 5], onboarded: true })
       const j = await db.query('select count(*)::int as n from public.user_job_roles')

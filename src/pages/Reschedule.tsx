@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, PageHeader, SectionTitle } from '../components/ui'
 import { usageByDate } from '../domain/capacity'
 import { computeReschedule } from '../domain/reschedule'
+import { profileDailyCap } from '../domain/profile'
 import type { ScheduleChangeEntry, StudyScheduleChange } from '../domain/types'
 import { formatMinutes, formatShortDate, toKstDate } from '../lib/date'
 import { useApp, useDerived } from '../store/AppStore'
@@ -19,8 +20,8 @@ export default function Reschedule() {
   const profile = data.profile!
 
   const result = useMemo(
-    () => computeReschedule({ today, includeToday, plans: data.plans, tasks: data.tasks, globalDailyMinutes: profile.daily_study_minutes, restDates: profile.rest_dates, nowIso: new Date().toISOString() }),
-    [today, includeToday, data.plans, data.tasks, profile.daily_study_minutes, profile.rest_dates],
+    () => computeReschedule({ today, includeToday, plans: data.plans, tasks: data.tasks, globalDailyMinutes: profileDailyCap(profile), restDates: profile.rest_dates, nowIso: new Date().toISOString() }),
+    [today, includeToday, data.plans, data.tasks, profile],
   )
 
   async function apply() {
@@ -45,7 +46,7 @@ export default function Reschedule() {
 
       <Card className="mb-5">
         <ul className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-          {['완료한 학습과 과거 기록은 그대로 유지', '휴식일·공부하지 않는 요일에는 배정하지 않음', '시험일 이후로는 배정하지 않음', '하루 공부 가능 시간(전체·자격증별)을 넘지 않음', '같은 날 같은 단원이 있으면 하나로 합침', '자리가 없으면 무리하게 넣지 않고 경고'].map((r) => (
+          {['완료한 학습과 과거 기록은 그대로 유지', '휴식일·공부하지 않는 요일에는 배정하지 않음', '시험일 이후로는 배정하지 않음', '요일별 공부 가능 시간(전체·자격증별)을 넘지 않음', '같은 날 같은 단원이 있으면 하나로 합침', '자리가 없으면 무리하게 넣지 않고 경고'].map((r) => (
             <li key={r} className="flex items-start gap-1.5"><CheckCircle2 className="mt-px size-3.5 shrink-0 text-emerald-500" />{r}</li>
           ))}
         </ul>
@@ -175,7 +176,7 @@ export default function Reschedule() {
         ) : (
           <div className="space-y-3">{data.changes.slice(0, 10).map((c) => <ChangeCard key={c.id} change={c} certName={certOfPlan(c.plan_id ?? '')?.name ?? ''} compact />)}</div>
         )}
-        <p className="mt-3 text-xs text-slate-500">설정에서 <Link to="/settings" className="font-semibold text-brand-600">자동 재조정</Link>을 켜면 앱을 열 때 지난 미완료 학습을 자동으로 재배분해요.</p>
+        <p className="mt-3 text-xs text-slate-500">재조정안은 변경 전후를 확인하고 <b>적용</b>을 눌러야 반영돼요(승인 전에는 기존 계획 유지). 설정에서 <Link to="/settings" className="font-semibold text-brand-600">재조정 제안 알림</Link>을 켜면 밀린 학습이 생길 때 알려 드려요.</p>
       </section>
     </div>
   )
