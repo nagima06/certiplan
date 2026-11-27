@@ -5,7 +5,7 @@
 ## 요약
 - 요구사항 53개 (정의서 52개 + 회의 요청서의 '학습 목표 재개' 1개): **구현 완료 43 · 일부 구현 9 · 미구현 1**
 - 상세 추적표: [docs/REQUIREMENTS_TRACE.md](docs/REQUIREMENTS_TRACE.md) / 제출용 엑셀: `docs/requirements_trace.xlsx`
-- 앱은 데모 모드에서 전체 기능이 동작하고, Supabase 실서비스 모드는 **v2 마이그레이션을 실제 DB 에 적용해야** 동작합니다 (아래 "외부 설정").
+- 앱은 데모 모드에서 전체 기능이 동작하고, 실제 Supabase 에도 v2 마이그레이션이 적용되어 실서비스 모드 데이터 구조가 준비되었습니다.
 
 ## 이번 반영(v2) 신규·변경 기능
 | ID | 기능 | 상태 |
@@ -37,7 +37,7 @@
 - 알림 종류 추가: `exam_d3`, `registration`, `goal_complete`, `inquiry`
 - 기존 행 보존: 새 컬럼은 NULL 허용, 기존 행에 영향 줄 수 있는 제약은 `NOT VALID`
 
-**적용 상태: 로컬 PostgreSQL 16 테스트 DB 에만 적용·검증. 실제 Supabase 프로젝트에는 아직 적용되지 않았습니다** (`npm run check:supabase` 결과: v2 미적용 4건).
+**적용 상태: 실제 Supabase 프로젝트에 적용 완료 (2026-11-27)** — init → v2 → seed 순서, `npm run check:supabase` 전 항목 통과, `companies` 6건(샘플). 로컬 PostgreSQL 16 에서도 동일 순서 재현·검증.
 
 ## 테스트 결과 (2026-11-27 직접 실행)
 | 항목 | 결과 |
@@ -47,16 +47,16 @@
 | 단위 테스트 (Vitest) | 63개 통과 (기존 35 + 신규 28) |
 | DB·RLS 테스트 (로컬 PostgreSQL 16, 마이그레이션 2개 + 시드) | 23개 통과 (기존 13 + 신규 10) |
 | E2E (Playwright, iPhone 13 + 1440px, 데모 모드) | 23개 통과 (기존 15 + 신규 8, 신규 화면 포함 375px 가로 넘침 없음) |
-| 실제 Supabase 연결 진단 | 기존 항목 통과, **v2 미적용 4건 실패(정상 — 마이그레이션 실행 전)** |
+| 실제 Supabase 연결 진단 | 전 항목 통과 (v2 적용 후) |
 | 성능: 계획 생성 180일 | ADP 180일 계획 5초 이내 (단위 테스트) |
-| 성능: 주요 조회 | 실제 Supabase 카탈로그 조회 30회 p95 ≈ 0.7초 (로그인 사용자 조회는 미측정) |
+| 성능: 주요 조회 | 실제 Supabase: 단일 조회 p95 0.7~0.9초, 앱 카탈로그 전체 로딩 p95 ≈ 1.1초, 100% 3초 이내 (로그인 사용자 조회는 미측정) |
 | 실제 Supabase 사용자 데이터 저장·유지 (`test:supabase`, `test:e2e:supabase`) | **미실행** — 테스트 계정 필요 |
 | 실제 Google 로그인 | **미검증** — 배포 주소에서 사람이 확인 필요 |
 | Web Push 실제 발송 | **미검증** — VAPID·함수 배포 필요 |
 | Android/iOS 실기기 | **미검증** — 브라우저 에뮬레이션만 |
 
 ## 남은 외부 설정 작업 (사용자가 직접)
-1. Supabase SQL Editor 에서 `supabase/migrations/20261127000000_requirements_v2.sql` 실행 → `supabase/seed.sql` 다시 실행 → `npm run check:supabase` 전 항목 통과 확인
+1. ~~v2 마이그레이션·seed 적용~~ — 완료 (2026-11-27)
 2. (권장) 테스트 계정 2개 생성(Auto Confirm) → `.env.local` 의 `TEST_USER_*` 입력 → `npm run test:supabase`, `npm run test:e2e:supabase`
 3. Vercel 배포 → Supabase Site URL·Redirect URL, Google 승인된 원본에 배포 주소 등록 → 실제 Google 로그인 확인
 4. 시험·접수 일정: 공식 홈페이지 확인 후 관리자 화면에서 '확인됨'으로 등록 (확인 전에는 알림 없음)
