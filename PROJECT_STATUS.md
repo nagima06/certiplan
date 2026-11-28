@@ -51,14 +51,15 @@
 | 성능: 계획 생성 180일 | ADP 180일 계획 5초 이내 (단위 테스트) |
 | 성능: 주요 조회 | 실제 Supabase: 단일 조회 p95 0.7~0.9초, 앱 카탈로그 전체 로딩 p95 ≈ 1.1초, 100% 3초 이내 (로그인 사용자 조회는 미측정) |
 | 실제 Supabase 사용자 데이터 저장·유지 (`test:supabase`, `test:e2e:supabase`) | **미실행** — 테스트 계정 필요 |
-| 실제 Google 로그인 | **미검증** — 배포 주소에서 사람이 확인 필요 |
+| 실제 Google 로그인 | ✅ https://certiplan.vercel.app 에서 로그인 성공 (2026-11-28, 사용자 확인) |
+| 배포 번들 점검 | Supabase 설정 포함, 비밀 키 노출 0건, `/auth/callback`·PWA 파일 200 |
 | Web Push 실제 발송 | **미검증** — VAPID·함수 배포 필요 |
 | Android/iOS 실기기 | **미검증** — 브라우저 에뮬레이션만 |
 
 ## 남은 외부 설정 작업 (사용자가 직접)
 1. ~~v2 마이그레이션·seed 적용~~ — 완료 (2026-11-27)
 2. (권장) 테스트 계정 2개 생성(Auto Confirm) → `.env.local` 의 `TEST_USER_*` 입력 → `npm run test:supabase`, `npm run test:e2e:supabase`
-3. Vercel 배포 → Supabase Site URL·Redirect URL, Google 승인된 원본에 배포 주소 등록 → 실제 Google 로그인 확인
+3. ~~Vercel 배포·URL 등록·Google 로그인 확인~~ — 완료: https://certiplan.vercel.app (2026-11-28)
 4. 시험·접수 일정: 공식 홈페이지 확인 후 관리자 화면에서 '확인됨'으로 등록 (확인 전에는 알림 없음)
 5. 실제 기업 정보: 출처 확인 후 관리자 화면에서 등록 (현재 샘플만)
 6. Web Push: VAPID 키 생성, `send-push` 함수 배포·Secrets 설정, 발송 확인

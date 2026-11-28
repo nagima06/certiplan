@@ -8,7 +8,7 @@ from openpyxl.utils import get_column_letter
 
 # (ID, 업무(대), 기능(중), 요구정의명, 상세, 제약, 출처, 구현 상태, 검증, 구현 위치, 테스트, 비고)
 R = [
- ("REQ-USR-001","사용자 관리","계정 인증","구글 계정 로그인","구글 계정으로 로그인","OAuth 2.0/OIDC, 인증 사용자만 개인 학습 정보 접근","팀 내부 기획","구현 완료","부분 검증","AppStore.signInWithGoogle, AuthCallback, Supabase Auth","check:supabase(Google Provider·리디렉션 URI 확인), RLS 테스트","실제 Google 계정 로그인은 배포 주소에서 사람 확인 필요"),
+ ("REQ-USR-001","사용자 관리","계정 인증","구글 계정 로그인","구글 계정으로 로그인","OAuth 2.0/OIDC, 인증 사용자만 개인 학습 정보 접근","팀 내부 기획","구현 완료","검증됨","AppStore.signInWithGoogle, AuthCallback, Supabase Auth","check:supabase(Google Provider·리디렉션 URI 확인), RLS 테스트, 배포 주소 수동 확인(2026-11-28)","https://certiplan.vercel.app 에서 실제 Google 계정 로그인 성공"),
  ("REQ-USR-002","사용자 관리","계정 인증","로그아웃","로그아웃","로그아웃 후 인증 기능 접근 불가","팀 내부 기획","구현 완료","부분 검증","AppStore.signOut, RequireUser","E2E(데모 종료), RLS(anon 차단)","실서비스 로그아웃은 배포 후 확인"),
  ("REQ-USR-003","사용자 관리","계정 인증","구글 계정 중복 확인","최초 로그인 시 가입 절차 완료","필수 약관 동의 후 계정 생성, 동일 구글 계정 중복 가입 불가","추가(팀 회의)","구현 완료","검증됨(로컬 DB)","profiles PK=auth.users.id, ensure_my_profile RPC, require_terms 트리거, Onboarding 약관 단계, TermsGate","rls-v2: ensure_my_profile 반복 호출 1개 유지·약관 미동의 가입 차단, E2E 약관 단계","실 Supabase 에는 v2 마이그레이션 미적용"),
  ("REQ-USR-004","사용자 관리","사용자 정보 관리","사용자 정보 등록","전공·학년·보유 자격증 등록/수정","학년 1~4·졸업, 보유 자격증 복수","팀 내부 기획","구현 완료","검증됨","profiles.grade(CHECK), Onboarding, Settings","rls-v2 grade CHECK, E2E 온보딩",""),
@@ -55,7 +55,7 @@ R = [
  ("REQ-EXT-002","외부 데이터 연동","정보 자동 갱신","자격증 시험 일정 자동 갱신","수집 일정 비교 갱신","검증 후 반영, 변경 이력 보존","팀 내부 기획","일부 구현","부분 검증","schedules(pending_review→verified 승인), catalog_change_log","rls-v2","자동 수집·비교 로직은 미구현, 검증 후 반영·이력 보존 구조만 구현"),
  ("REQ-QLT-001","시스템 품질 관리","성능 관리","앱 응답 성능","주요 조회 신속 처리","95% 3초 이내","팀 내부 기획","구현 완료","부분 검증","perf:supabase","카탈로그 조회 30회 p95 ≈ 0.7초, 100% 3초 이내","로그인 사용자 데이터 조회·실제 모바일망은 미측정"),
  ("REQ-QLT-002","시스템 품질 관리","성능 관리","학습 계획 생성 성능","계획 신속 생성","180일 5초 이내","팀 내부 기획","구현 완료","검증됨","planner","단위(ADP 180일 생성 < 5초)",""),
- ("REQ-QLT-003","시스템 품질 관리","보안 관리","개인정보 보호","개인정보·학습 기록 보호","HTTPS, 구글 비밀번호 미저장","팀 내부 기획","구현 완료","부분 검증","Supabase/Vercel HTTPS, OAuth(비밀번호 미저장), service_role 키 미노출","check:supabase(키 종류)","배포 후 HTTPS 확인 필요"),
+ ("REQ-QLT-003","시스템 품질 관리","보안 관리","개인정보 보호","개인정보·학습 기록 보호","HTTPS, 구글 비밀번호 미저장","팀 내부 기획","구현 완료","검증됨","Supabase/Vercel HTTPS, OAuth(비밀번호 미저장), service_role 키 미노출","check:supabase(키 종류), 배포 번들 검사(비밀 키 0건)","배포 사이트 HTTPS 동작 확인"),
  ("REQ-QLT-004","시스템 품질 관리","보안 관리","접근 권한 관리","타 사용자 정보 접근 제한","타 사용자 계획·진도 조회·수정 불가","팀 내부 기획","구현 완료","검증됨(로컬 DB)","RLS 전 테이블","rls 13 + rls-v2 10","실 Supabase 대상 test:supabase 는 테스트 계정 필요"),
  ("REQ-QLT-005","시스템 품질 관리","데이터 품질 관리","데이터 무결성","계획·기록 일관성","완료 상태는 정의된 값만","팀 내부 기획","구현 완료","검증됨","CHECK·FK·트리거·원자적 RPC","RLS·rls-v2",""),
  ("REQ-QLT-006","시스템 품질 관리","사용 환경 관리","모바일 환경 지원","지원 기기에서 주요 기능 사용","팀 확정 OS·최소 버전","팀 내부 기획","일부 구현","부분 검증","반응형 PWA","E2E(iPhone 13 에뮬레이션, 375px 가로 넘침 없음)","실제 Android/iOS 기기 미검증, 지원 OS·버전 팀 확정 필요"),
