@@ -27,6 +27,7 @@ const Admin = lazy(() => import('./pages/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const Tasks = lazy(() => import('./pages/Tasks'))
 const Support = lazy(() => import('./pages/Support'))
+const Legal = lazy(() => import('./pages/Legal'))
 
 function FullScreen({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh items-center justify-center p-6"><div className="w-full max-w-md">{children}</div></div>
@@ -57,6 +58,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
+        <Route path="/terms" element={<Legal kind="terms" />} />
+        <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/onboarding" element={<RequireUser allowNotOnboarded><Onboarding /></RequireUser>} />
         <Route element={<RequireUser><AppLayout /></RequireUser>}>
           <Route path="/home" element={<Dashboard />} />

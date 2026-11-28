@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarCheck2, Sparkles, Target, Wand2 } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Logo, LogoMark } from '../components/Logo'
 import { Alert, Button } from '../components/ui'
 import { isSupabaseConfigured } from '../lib/env'
@@ -86,7 +86,8 @@ export default function Landing() {
         </section>
       </main>
       <footer className="flex items-center justify-center gap-2 pb-8 text-xs text-slate-400">
-        <LogoMark className="size-4" /> CertiPlan · 정보시스템설계 팀 프로젝트
+        <LogoMark className="size-4" /> CertiPlan · 정보시스템설계 팀 프로젝트 ·
+        <Link to="/terms" className="underline">이용약관</Link> · <Link to="/privacy" className="underline">개인정보처리방침</Link>
       </footer>
     </div>
   )

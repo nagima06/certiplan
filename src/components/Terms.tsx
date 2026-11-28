@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 // 필수 약관 동의 — REQ-USR-003 (최초 가입 시 1회, 동일 Google 계정은 프로필 1개)
 import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
@@ -8,13 +9,13 @@ import { Button } from './ui'
 
 export const TERMS_VERSION = '2026-11'
 
-const SERVICE_TERMS = [
+export const SERVICE_TERMS = [
   'CertiPlan은 ICT 자격증 추천과 학습 일정 관리를 돕는 학습 보조 서비스입니다.',
   '자격증 시험 일정·응시 자격 등은 공식 기관 정보를 대신하지 않으며, 접수 전 공식 홈페이지 확인이 필요합니다.',
   '채용·기업 정보 중 "샘플" 표시 항목은 실제 정보가 아닙니다.',
   '다른 사용자의 정보에 접근하거나 서비스를 방해하는 행위를 금지합니다.',
 ]
-const PRIVACY_TERMS = [
+export const PRIVACY_TERMS = [
   '수집 항목: Google 계정 식별자·이메일·이름(로그인 시 Google 제공), 닉네임, 전공, 학년, 관심 직무, 보유 자격증, 학습 계획·기록, 문의 내용',
   '이용 목적: 자격증 추천, 학습 계획 생성·관리, 알림 발송, 문의 처리',
   '보관 기간: 회원 탈퇴 시 계정과 모든 학습 기록·문의를 즉시 삭제합니다.',
