@@ -56,6 +56,6 @@
 | REQ-QLT-003 | 개인정보 보호 | 팀 내부 기획 | 구현 완료 | 검증됨 | Supabase/Vercel HTTPS, OAuth(비밀번호 미저장), service_role 키 미노출 | check:supabase(키 종류), 배포 번들 검사(비밀 키 0건) | 배포 사이트 HTTPS 동작 확인 |
 | REQ-QLT-004 | 접근 권한 관리 | 팀 내부 기획 | 구현 완료 | 검증됨(로컬 DB) | RLS 전 테이블 | rls 13 + rls-v2 10, 실서버 test:supabase 13/13·test:e2e:supabase 8/8 | 실제 Supabase 에서 타 사용자 조회·수정 차단 확인 |
 | REQ-QLT-005 | 데이터 무결성 | 팀 내부 기획 | 구현 완료 | 검증됨 | CHECK·FK·트리거·원자적 RPC | RLS·rls-v2 |  |
-| REQ-QLT-006 | 모바일 환경 지원 | 팀 내부 기획 | 일부 구현 | 부분 검증 | 반응형 PWA | E2E(iPhone 13 에뮬레이션, 375px 가로 넘침 없음) | 실제 Android/iOS 기기 미검증, 지원 OS·버전 팀 확정 필요 |
+| REQ-QLT-006 | 모바일 환경 지원 | 팀 내부 기획 | 일부 구현 | 부분 검증 | 반응형 PWA | E2E(iPhone 13 에뮬레이션, 375px 가로 넘침 없음), 사용자 휴대폰 실사용 확인(2026-11-28) | 휴대폰 1대 실사용 확인. 지원 OS·최소 버전 팀 확정 후 나머지 기기 점검 필요 |
 | REQ-QLT-007 | 푸시 알림 안정성 | 팀 내부 기획 | 일부 구현 | 부분 검증 | push_delivery_log(성공 1회 유니크), send-push 실패 기록 | rls-v2(중복 성공 기록 거부) | send-push 실제 발송 미검증(배포·VAPID 필요) |
 | REQ-QLT-008 | 사용자 문의 및 오류 제보 | 추가(팀 회의) | 구현 완료 | 검증됨(로컬 DB·E2E) | inquiries + RLS + guard 트리거, Support, AdminInquiries | rls-v2(본인만·상태 변경 관리자만), E2E |  |
