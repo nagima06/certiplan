@@ -93,17 +93,22 @@ async function openAs(browser, session) {
 
   await step('온보딩 입력 → Supabase 에 프로필·관심 직무 저장', async () => {
     const p = a.page
+    // v2 가입 절차: 약관 동의(최초 1회) → 이름 → 전공·학년 → 대표 희망 직무 → 보유 자격 → 역량 → 요일별 시간
+    if (await p.getByText('서비스 이용을 위해 약관에 동의해 주세요').isVisible().catch(() => false)) {
+      await p.getByRole('button', { name: '전체 동의' }).click()
+      await p.getByRole('button', { name: /동의하고 계속/ }).click()
+    }
     await p.getByLabel('이름 또는 닉네임').fill('E2E사용자A'); await p.getByRole('button', { name: /다음/ }).click()
-    await p.getByLabel('전공').fill('정보시스템학과'); await p.getByRole('button', { name: /다음/ }).click()
-    await p.getByRole('button', { name: /데이터 분석가/ }).click(); await p.getByRole('button', { name: /다음/ }).click()
+    await p.getByLabel('전공').fill('정보시스템학과'); await p.getByRole('button', { name: '3학년' }).click(); await p.getByRole('button', { name: /다음/ }).click()
+    await p.getByRole('button', { name: '데이터 분석가을 대표 희망 직무로' }).click(); await p.getByRole('button', { name: /다음/ }).click()
     await p.getByRole('button', { name: /다음/ }).click()
     await p.getByRole('button', { name: /^입문/ }).click(); await p.getByRole('button', { name: /다음/ }).click()
-    await p.getByRole('button', { name: '2시간' }).click()
-    for (const d of ['일', '토']) { const c = p.getByRole('button', { name: d, exact: true }); if ((await c.getAttribute('aria-pressed')) === 'false') await c.click() }
+    await p.getByRole('button', { name: '매일 1시간 30분' }).click() // 오늘(요일 무관) 학습이 배정되도록
     await p.getByRole('button', { name: /완료하고 추천 받기/ }).click()
     await p.waitForURL('**/recommend')
-    const prof = await rest(A, `profiles?select=name,major,onboarded,daily_study_minutes&id=eq.${A.user.id}`)
-    assert(prof[0]?.name === 'E2E사용자A' && prof[0].onboarded === true, `DB 프로필: ${JSON.stringify(prof)}`)
+    const prof = await rest(A, `profiles?select=name,major,onboarded,grade,primary_job_role_id,weekday_minutes,terms_agreed_at&id=eq.${A.user.id}`)
+    assert(prof[0]?.name === 'E2E사용자A' && prof[0].onboarded === true && prof[0].grade === '3' && prof[0].primary_job_role_id === 'data_analyst' && prof[0].terms_agreed_at, `DB 프로필: ${JSON.stringify(prof)}`)
+    assert(JSON.stringify(prof[0].weekday_minutes) === '[90,90,90,90,90,90,90]', `요일별 시간: ${JSON.stringify(prof[0].weekday_minutes)}`)
     const roles = await rest(A, 'user_job_roles?select=job_role_id')
     assert(roles.some((r) => r.job_role_id === 'data_analyst'), `관심 직무: ${JSON.stringify(roles)}`)
   })

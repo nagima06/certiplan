@@ -75,10 +75,10 @@ async function main() {
   })
 
   await step('사용자 A: 로드맵 추가 + SQLD 학습 계획 생성·저장', async () => {
-    const uc: UserCertification = { id: uuid(), user_id: A.uid, certification_id: 'sqld', status: 'studying', priority: 1, target_exam_date: addDays(today, 40), acquired_at: null, created_at: new Date().toISOString() }
+    const uc: UserCertification = { id: uuid(), user_id: A.uid, certification_id: 'sqld', status: 'studying', priority: 1, target_exam_date: addDays(today, 60), acquired_at: null, created_at: new Date().toISOString() }
     await repoA.upsertUserCerts([uc])
     const draft = generatePlan({ certName: 'SQLD', topics: catalog.topics.filter((t) => t.certification_id === 'sqld'), level: 'beginner', startDate: today, examDate: uc.target_exam_date!, planDailyMinutes: 120, globalDailyMinutes: 120, weekdays: [1, 2, 3, 4, 5, 6], restDates: [], otherTasks: [] })
-    assert(draft.feasible && draft.tasks.length > 0, '계획 생성 실패')
+    assert(draft.feasible && draft.tasks.length > 0, `계획 생성 실패: ${draft.errors.join() || draft.warnings.join()}`)
     const plan: StudyPlan = { id: uuid(), user_id: A.uid, user_certification_id: uc.id, start_date: today, target_date: uc.target_exam_date!, daily_minutes: 120, study_weekdays: [1, 2, 3, 4, 5, 6], level: 'beginner', status: 'active', created_at: new Date().toISOString(), completed_at: null, completion_percent: null, paused_at: null }
     const tasks = draftToTasks(draft, plan.id, A.uid, plan.created_at)
     await repoA.createPlan(plan, tasks, [])
